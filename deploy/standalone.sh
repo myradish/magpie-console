@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# Lightweight fresh install. Use deploy/install.sh for the privileged updater.
+set -euo pipefail
+umask 077
+cd "$(dirname "$0")/.."
+test "$(id -u)" = 0 || { echo '请以 root 运行'; exit 1; }
+test ! -e /etc/magpie-console/console.env || { echo '检测到已有安装，停止以保护配置'; exit 1; }
+test -s console.env || python3 -I deploy/configure.py
+python3 -I build.py
+if ! id magpie-console >/dev/null 2>&1; then
+  useradd --system --home-dir /var/lib/magpie-console --shell /usr/sbin/nologin magpie-console
+fi
+install -d -m 700 /etc/magpie-console
+install -d -m 755 /opt/magpie-console
+install -d -o magpie-console -g magpie-console -m 700 /var/lib/magpie-console
+install -m 600 console.env /etc/magpie-console/console.env
+printf '\nDISABLE_UPDATES=1\n' >> /etc/magpie-console/console.env
+install -m 644 dist/console.pyz deploy/console.inc /opt/magpie-console/
+install -m 644 deploy/magpie-console.service /etc/systemd/system/
+systemctl daemon-reload
+systemctl enable --now magpie-console.service
+curl -fsS --retry 6 --retry-connrefused --retry-delay 1 http://127.0.0.1:18425/magpie-console/health

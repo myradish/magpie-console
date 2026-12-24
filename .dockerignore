@@ -1,0 +1,9 @@
+**
+!app/
+!app/*.py
+!app/*.js
+!app/*.css
+!app/index.html
+!app/VERSION
+!build.py
+!requirements-sso.txt

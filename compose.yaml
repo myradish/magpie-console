@@ -1,0 +1,18 @@
+services:
+  console:
+    build:
+      context: .
+      args:
+        WITH_SSO: ${WITH_SSO:-0}
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    env_file: ./console.env
+    ports: ["127.0.0.1:18425:18425"]
+    volumes: ["console-state:/state"]
+    mem_limit: 96m
+    cpus: 0.3
+    pids_limit: 32
+volumes:
+  console-state: {}

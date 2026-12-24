@@ -1,0 +1,8 @@
+[Unit]
+Description=Watch for a Magpie Console update request
+
+[Path]
+PathExists=/var/lib/magpie-console/job
+
+[Install]
+WantedBy=multi-user.target

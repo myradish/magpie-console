@@ -1,0 +1,40 @@
+name: Build and draft release
+on:
+  pull_request:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - run: |
+          python3 -m venv .venv
+          .venv/bin/python -m pip install -r requirements-sso.txt
+          .venv/bin/python -B -m unittest discover -s tests
+          for f in app/*.js; do node --check "$f"; done
+          bash -n deploy/standalone.sh
+          python3 scripts/package.py
+          docker build -t console:test .
+  draft:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: test
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - run: |
+          test -s LICENSE
+          test "$GITHUB_REF_NAME" = "v$(cat app/VERSION)"
+          python3 scripts/package.py
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" --draft --verify-tag --generate-notes dist/console.pyz dist/*-source.zip dist/SHA256SUMS

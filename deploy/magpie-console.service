@@ -1,0 +1,29 @@
+[Unit]
+Description=Magpie Console
+After=network.target docker.service
+
+[Service]
+User=magpie-console
+Group=magpie-console
+EnvironmentFile=/etc/magpie-console/console.env
+ExecStart=/usr/bin/python3 -I /opt/magpie-console/console.pyz
+Restart=on-failure
+RestartSec=3
+StateDirectory=magpie-console
+StateDirectoryMode=0700
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+RestrictSUIDSGID=true
+ProtectKernelTunables=true
+ProtectControlGroups=true
+CapabilityBoundingSet=
+MemoryMax=96M
+CPUQuota=30%
+TasksMax=32
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Magpie Console</title>
+    <link rel="stylesheet" href="app.css" />
+    <script defer src="en.js"></script>
+    <script defer src="i18n.js"></script>
+    <script defer src="app.js"></script>
+    <script defer src="management.js"></script>
+    <script defer src="portal.js"></script>
+    <script defer src="scopes.js"></script>
+    <script defer src="controls.js"></script>
+    <script defer src="workspace.js"></script>
+  </head>
+  <body>
+    <section id="login" hidden>
+      <div class="login-tools">
+        <button type="button" class="language">
+          <svg aria-hidden="true" viewBox="0 0 24 24" class="icon"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3C6 8 6 16 12 21C18 16 18 8 12 3Z"/></svg>
+          <span>简体中文</span>
+        </button>
+        <div class="appearance" role="group" aria-label="外观"></div>
+      </div>
+      <form class="loginbox" id="auth">
+        <div class="brand"><i></i>Magpie <span>Console</span></div>
+        <h1>登录控制台</h1>
+        <label
+          >用户名<input
+            name="username"
+            autocomplete="username"
+            maxlength="64"
+            required
+            autocapitalize="none"
+            placeholder="输入用户名"
+        /></label>
+        <label
+          >登录密码<input
+            type="password"
+            name="password"
+            autocomplete="current-password"
+            required
+            placeholder="输入登录密码"
+        /></label>
+        <button class="primary">登录</button>
+        <button type="button" data-action="ws-sso" id="sso" hidden>单点登录 · SSO</button>
+        <div id="error" role="alert"></div>
+      </form>
+      <form class="loginbox" id="secondFactor" hidden>
+        <div class="brand"><i></i>Magpie <span>Console</span></div>
+        <h1>二次验证</h1>
+        <p class="muted">请在 2 分钟内输入身份验证器中的动态口令。</p>
+        <label>动态口令<input name="otp" autocomplete="one-time-code"
+          inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required placeholder="六位数字" /></label>
+        <div id="factorError" class="bad" role="alert"></div>
+        <button class="primary">验证并登录</button>
+        <button type="button" id="backLogin" class="link">返回登录</button>
+      </form>
+    </section>
+    <div id="shell" hidden>
+      <aside>
+        <div class="brand"><i></i>Magpie <span>Console</span></div>
+        <nav aria-label="主菜单"></nav>
+        <footer>
+          <span id="version">Magpie Console</span
+          ><button data-action="logout">退出登录</button>
+        </footer>
+      </aside>
+      <main>
+        <header>
+          <div>
+            <label for="node">节点</label
+            ><select id="node"></select>
+          </div>
+          <div>
+            <button type="button" class="language">
+              <svg aria-hidden="true" viewBox="0 0 24 24" class="icon"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3C6 8 6 16 12 21C18 16 18 8 12 3Z"/></svg>
+              <span>简体中文</span>
+            </button>
+            <div class="appearance" role="group" aria-label="外观"></div>
+            <span id="identity"></span><small id="sync"></small
+            ><button data-action="reload" id="reload">刷新</button>
+          </div>
+        </header>
+        <div id="page" aria-live="polite"></div>
+      </main>
+    </div>
+    <dialog id="languages" aria-labelledby="languageHeading"></dialog>
+    <dialog id="modal"></dialog>
+    <div id="toast" role="status" hidden></div>
+  </body>
+</html>

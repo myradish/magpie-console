@@ -1,0 +1,9 @@
+[Unit]
+Description=Apply a verified Magpie Console or Magpie release
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I /opt/magpie-console/update.py
+TimeoutStartSec=20min
+UMask=0077
+PrivateTmp=true

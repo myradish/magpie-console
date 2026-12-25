@@ -1,6 +1,6 @@
 # 界面导览
 
-[返回首页](../README.md) · [使用说明](user-guide.md) · [安装指南](deployment.md)
+[返回首页](../README.zh-CN.md) · [使用说明](user-guide.zh-CN.md) · [安装指南](deployment.zh-CN.md)
 
 以下为 v0.12.0 本地浏览器实拍，使用虚构节点、账号和请求数据。点击图片可查看原图。功能入口随角色、网关版本与部署方式变化。
 

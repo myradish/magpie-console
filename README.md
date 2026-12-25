@@ -1,64 +1,44 @@
 # Magpie Console
 
-[English](README.en.md) · [安装](docs/deployment.md) · [使用指南](docs/user-guide.md) · [全部截图](docs/screenshots.md) · [API](docs/api-guide.md) · [更新记录](CHANGELOG.md)
+[简体中文](README.zh-CN.md) · [Screenshots](docs/screenshots.md) · [Installation](docs/deployment.md) · [User guide](docs/user-guide.md) · [API (中文)](docs/api-guide.md)
 
-**为自托管 [Magpie](https://github.com/yetone/magpie) 提供的独立 Web 管理控制台。** 在一个页面查看多台网关的订阅余量，为团队分配账号组和调用密钥，按人追踪用量与费用。
+An independent web console for self-hosted [Magpie](https://github.com/yetone/magpie) gateways. Check subscription capacity across nodes, assign access to a team, and trace requests and estimated costs back to a user or key.
 
-![运行概览，展示调用量、模型分布、Token 趋势和缓存命中率](docs/screenshots/overview.png)
+![Overview in dark mode with example traffic and model usage](docs/screenshots/english.png)
 
-## 可以用它做什么
+## How it works
 
-| 场景 | 操作 |
-| --- | --- |
-| 哪个订阅快用完了？ | 按组查看额度窗口、重置时间、余额和到期日。上游提供可用次数时，管理员可以确认使用重置。 |
-| 怎么让研发团队只用指定订阅？ | 建立账号组，预览并保存用户授权。组管理员可以为自己创建固定到所管组的 Key。 |
-| 一个人用了好几把 Key，如何控制总量？ | 给用户设定 5H、24H 或 7D 滚动限额。同一节点上该用户的 Key 合并计量，还能叠加单 Key 原生限额和资源池配额。 |
-| 如何排查费用和失败请求？ | 按用户、Key、模型和时间筛选请求，查看实时并发、响应耗时、费用排行及 CSV。管理操作单独记入审计。 |
-| 多台网关怎么管？ | 每台安装一个控制台，选一台通过 HTTPS 接入其他节点。集中查看状态，批量分发用户和规则，按节点核对结果。 |
+Install one console per node. Connect peers over HTTPS from the node you want to use as your central console. Clients continue to send inference traffic to Magpie. The console reads the gateway's own usage records and keeps ownership, policy and audit data in a local SQLite database.
 
-| 订阅账号 | 组管理员视图 |
-| --- | --- |
-| [![额度窗口、套餐和重置](docs/screenshots/accounts.png)](docs/screenshots/accounts.png) | [![我的账号组与固定组密钥](docs/screenshots/managed.png)](docs/screenshots/managed.png) |
-| **用量分析** | **成本分析** |
-| [![按密钥分析用量](docs/screenshots/usage.png)](docs/screenshots/usage.png) | [![费用趋势与排行](docs/screenshots/costs.png)](docs/screenshots/costs.png) |
+- **Administrators** manage subscriptions, providers, models, groups, key ownership and access. Preview changes before applying them. Export cost reports and review audit events.
+- **Group administrators** can inspect their assigned groups and issue personal keys locked to a single managed group. **Users** can review their own usage and secure their login.
+- **Limits** apply per node. A user's rolling 5-hour, 24-hour or 7-day limit combines their keys. Shared limits synchronize periodically and may overshoot. Native per-key limits are enforced by Magpie.
+- **Security** includes two-step sign-in, session revocation, network restrictions and optional OIDC. Use the globe icon to switch to English or import a [JSON language pack](docs/language-packs.md).
 
-截图来自本地演示环境，均使用虚构数据。[浏览全部 26 张截图](docs/screenshots.md)，包括普通用户、英文深色模式与移动端。
+## Quick install
 
-## 快速安装
-
-已有运行中的 Magpie、独立管理 Key 及 ID、HTTPS 域名和反向代理后，在 Linux 上获取源码。配置向导需要 Python 3.10+。
+Have Magpie running, a dedicated management key and its ID, Python 3.10+ and Docker Compose ready. Run this in a trusted checkout.
 
 ```sh
-git clone https://github.com/myradish/magpie-console.git
-cd magpie-console
-python3 -I deploy/configure.py
+bash install.sh
 ```
 
-选择一种运行方式。首次配置时设置 `madmin` 密码，至少 16 位。请妥善保管生成的 `console.env`。
+Accept the network and service defaults if they match your Magpie installation. Set an administrator password. Once both checks pass, open the [local console](http://localhost:18425/magpie-console/) and sign in as `madmin`. Use the globe icon to select **English**. For a Linux host with systemd, use `sudo bash install.sh --systemd`.
 
-| 运行方式 | 启动命令 | 网关地址示例 |
-| --- | --- | --- |
-| systemd | `sudo bash deploy/standalone.sh` | 同机网关可用 `http://127.0.0.1:3425` |
-| Docker Compose | `docker compose up -d --build` | 先[加入网关所在网络](docs/deployment.md#docker-compose)，再通过服务名访问 `http://magpie:3425` |
+[Get the source, connect over SSH or set up HTTPS](docs/deployment.md) · [Issue your first key](docs/user-guide.md)
 
-用 `curl -fsS http://127.0.0.1:18425/magpie-console/health` 检查版本。按[安装指南](docs/deployment.md)配置 HTTPS，再访问 `https://console.example.org/magpie-console/`，域名替换成自己的。登录后按[首次使用流程](docs/user-guide.md#首次使用)为第一位用户分配密钥。
+## Explore the console
 
-## 运行方式与边界
+| Subscription capacity | Group administration |
+| --- | --- |
+| ![Time windows and resets](docs/screenshots/accounts.png) | ![A group administrator's view](docs/screenshots/managed.png) |
+| **Usage by key** | **Estimated costs** |
+| ![Request and model usage](docs/screenshots/usage.png) | ![Cost trends and rankings](docs/screenshots/costs.png) |
 
-- 控制台调用 Magpie 管理 API，复用其订阅和用量记录。客户端仍连接 Magpie 推理地址。控制台的管理 Key 只交给后端。
-- 基础服务使用 Python 标准库、SQLite、原生 JavaScript 和 Canvas。无需前端构建。仓库的 Compose 和 systemd 配置均设置 96 MiB 内存、0.3 CPU 上限，网关资源另计。
-- 支持普通用户、组管理员、管理员，提供动态口令、会话撤销、来源网段限制和可选 OIDC 单点登录。内置简体中文和英文，可导入 [JSON 语言包](docs/language-packs.md)。
-- 用户与组配额由后台周期同步，可能有延迟。即使控制台停机，网关也会维持当前开关状态。金额来自网关估算。启用飞书告警或日报前请核对接收范围。
-- 独立安装默认由运维人员升级。网页升级 Magpie、安装签名更新包需要额外的[宿主机升级服务](docs/deployment.md#受管升级服务初装)。
+[All screenshots](docs/screenshots.md) use fictional accounts and traffic. The console also supports alerts, scheduled Feishu reports, policy backups, and signed updates on managed nodes. The base service uses Python's standard library, SQLite and native JavaScript. Neither a separate database server nor a frontend toolchain is required.
 
-## 参与项目
+## License and attribution
 
-欢迎[提交改进和翻译](CONTRIBUTING.md)。反馈问题请附版本、部署方式和脱敏复现步骤。漏洞与凭据问题请按[安全报告](SECURITY.md)处理。维护者可参考[发布检查](docs/releasing.md)。
+[MIT](LICENSE). Keep the copyright and permission notices, including the source URL, with copies or substantial portions of the software. The original project is [myradish/magpie-console](https://github.com/myradish/magpie-console).
 
-## 许可与来源
-
-采用 [MIT 许可](LICENSE)，允许使用、修改、商用与再分发。分发软件副本或其重要部分时，请保留完整的版权声明和许可声明，版权声明已包含原项目地址。
-
-> 来源为 [Magpie Console · myradish/magpie-console](https://github.com/myradish/magpie-console)
-
-这是独立社区项目。感谢 [yetone/magpie](https://github.com/yetone/magpie) 提供网关及[管理接口](https://github.com/yetone/magpie/blob/main/docs/reference.md)。本仓库不分发网关、订阅或上游凭据。使用时请遵守相应服务条款。
+This community project is independent of Magpie. It includes no gateway binaries or subscriptions. See [Contributing](CONTRIBUTING.md) and [Security](SECURITY.md).

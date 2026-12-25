@@ -1,15 +1,55 @@
-name: Build and draft release
+name: Security, build and draft release
 on:
-  pull_request:
   push:
-    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
 permissions:
   contents: read
+
 jobs:
+  secrets:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify scanner and scan history and files
+        shell: bash
+        run: |
+          set -euo pipefail
+          tools="$(mktemp -d)"
+          curl --proto '=https' --proto-redir '=https' -fsSL --retry 3 \
+            https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz \
+            -o "$tools/scan.tgz"
+          echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  $tools/scan.tgz" | sha256sum -c -
+          tar -xzf "$tools/scan.tgz" -C "$tools" gitleaks
+          cat > "$tools/rules.toml" <<'RULES'
+          [extend]
+          useDefault = true
+
+          [[rules]]
+          id = "magpie-private-setting"
+          regex = '''(?im)^[ \t]*(?:export[ \t]+)?(?:GATEWAY_KEY|PASSWORD_HASH|PEER_TOKEN|OIDC_CLIENT_SECRET)[ \t]*=[ \t]*["']?[^\s#"'(),]{8,}["']?[ \t]*(?:#.*)?$'''
+
+          [[rules]]
+          id = "magpie-feishu-webhook"
+          regex = '''/bot/v2/hook/[0-9a-fA-F-]{32,}'''
+          RULES
+          touch "$tools/.gitleaksignore"
+          opts=(--no-banner --redact=100 --ignore-gitleaks-allow --config "$tools/rules.toml" --gitleaks-ignore-path "$tools/.gitleaksignore")
+          status=0
+          "$tools/gitleaks" git "${opts[@]}" --log-opts="--all HEAD" . || status=1
+          "$tools/gitleaks" dir "${opts[@]}" . || status=1
+          exit "$status"
+
   test:
+    needs: secrets
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
       - run: |
@@ -18,6 +58,7 @@ jobs:
           .venv/bin/python -B -m unittest discover -s tests
           for f in app/*.js; do node --check "$f"; done
           bash -n deploy/standalone.sh
+          bash -n install.sh
           python3 scripts/package.py
           docker build -t console:test .
   draft:
@@ -27,7 +68,7 @@ jobs:
       contents: write
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
       - run: |

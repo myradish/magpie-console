@@ -1,0 +1,74 @@
+# 安装 Magpie Console
+
+[English](deployment.md) · 简体中文 · [使用说明](user-guide.zh-CN.md) · [中文首页](../README.zh-CN.md)
+
+## 1. 准备
+
+先运行 Magpie，在网关的密钥管理页面或命令行准备一把**专用管理密钥和对应 ID**。普通调用密钥无法管理网关。宿主机需有 Python 3.10+。请在可信源码目录的交互式终端运行安装器。
+
+已有源码可以跳过下载。仓库私有期间需要有访问权限的 GitHub 账号。
+
+```sh
+git clone https://github.com/myradish/magpie-console.git
+cd magpie-console
+```
+
+## 2. 选择一条命令
+
+| 环境 | 命令 |
+| --- | --- |
+| Docker 和 Compose 插件 | `bash install.sh --lang zh` |
+| Linux、systemd、curl 和位于 `/usr/bin/python3` 的 Python 3.10+ | `sudo bash install.sh --systemd --lang zh` |
+
+去掉 `--lang zh` 即使用英文提示。默认值与实际环境一致时，直接按回车即可。
+
+| 提示 | 填写方式 |
+| --- | --- |
+| Docker 网络 | 选择 Magpie 所在的可信网络，默认 `magpie_default`。用 `docker network ls` 查看。远程 HTTPS 网关填 `-`。 |
+| 控制台地址 | 本机或 SSH 访问直接回车。已有 HTTPS 代理时填小写地址，例如 `https://console.example.org`，省略路径、末尾斜杠和默认端口。 |
+| 网关地址 | Docker 默认 `http://magpie:3425`，systemd 默认 `http://127.0.0.1:3425`。远程网关使用可信 HTTPS 地址。都不加 `/v1`。 |
+| 节点名称 | 默认 `local`，多台机器建议分别命名。 |
+| 管理密钥 | 先填 ID，再粘贴完整密钥。密钥不会显示。 |
+| 管理员密码 | 为 `madmin` 设置 16 至 256 位独立随机密码，输入两次。 |
+
+安装器会构建并启动服务，检查版本，通过只读接口核对网关管理权限和 ID，不打印密钥列表。请保护自动生成的 `console.env`，权限保持 600。同网络中的其他容器可访问控制台，请只接入可信网络。
+
+## 3. 打开控制台
+
+- **本机使用**。用 Chrome 等浏览器打开 [本机控制台](http://localhost:18425/magpie-console/)，保留地址中的 `localhost`。用 `madmin` 和刚设置的密码[登录](user-guide.zh-CN.md)。
+- **远程服务器**。在自己的电脑运行下方命令，替换 SSH 用户和主机名。保持终端开启，访问上面的本机链接。不要把 18425 直接开放到公网。
+- **已有 HTTPS 域名**。按下方代理步骤访问。安装器保留现有 DNS、证书、防火墙和代理配置。
+
+```sh
+ssh -N -L 127.0.0.1:18425:127.0.0.1:18425 user@server
+```
+
+### 使用已有 HTTPS 代理
+
+为控制台准备独立 TLS 站点。Compose 部署先执行 `sudo install -D -m 0644 deploy/console.inc /opt/magpie-console/console.inc`。systemd 已自动复制片段。在同机 Nginx 的 HTTPS 站点 server 块中加入以下一行。
+
+```nginx
+include /opt/magpie-console/console.inc;
+```
+
+执行 `sudo nginx -t && sudo systemctl reload nginx`，然后用实际域名打开 `https://console.example.org/magpie-console/`。
+
+## 排障与升级
+
+| 现象 | 处理 |
+| --- | --- |
+| 找不到网络 | 核对 Magpie 服务名和实际网络名，容器中的回环地址指向容器自身。 |
+| 服务未启动 | 检查 18425 是否被占用。使用 `docker compose ps`、`docker compose logs --tail=50 console` 或 `sudo journalctl -u magpie-console -n 50`。分享日志前脱敏。 |
+| 网关检查失败 | 控制台可能已经启动。核对地址、管理密钥和 ID，应用配置后到「订阅账号」验证。 |
+| 登录后退回登录页 | 核对地址、端口和 ORIGIN 是否一致。使用 SSH 隧道的 localhost 或独立 HTTPS 站点。 |
+| 需要重试 | 重跑安装器会保留已生成配置。Compose 保留已有容器，systemd 检测到已安装服务会停止。 |
+
+**改配置**时，Compose 修改 `console.env` 后运行 `docker compose up -d --force-recreate console`。systemd 修改 `/etc/magpie-console/console.env` 后运行 `sudo systemctl restart magpie-console`。安装完成后将 systemd 的源码目录配置副本移到安全位置。
+
+**升级前**停止写入，成套备份环境配置、网关、程序与状态。保留 Compose 的 `console-state` 卷或 systemd 的 `/var/lib/magpie-console`，包含 SQLite 和已有的 `backup.key`。禁止使用 `down -v` 升级。
+
+- Compose 在原项目目录保留配置及网络，更新可信源码后执行 `docker compose up -d --build`。
+- systemd 执行 `python3 -I build.py`，再用 `sudo install -m 0644 dist/console.pyz /opt/magpie-console/console.pyz` 替换程序并重启服务。
+- 用 `curl -fsS http://127.0.0.1:18425/magpie-console/health` 核对版本，再验证登录、授权和密钥状态。失败时先限制访问，恢复同一快照后再开放。独立安装默认关闭网页升级。
+
+更多内容见[手动部署、OIDC、签名升级及历史版本迁移](operations.zh-CN.md)。

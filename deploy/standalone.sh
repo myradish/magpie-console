@@ -5,7 +5,10 @@ umask 077
 cd "$(dirname "$0")/.."
 test "$(id -u)" = 0 || { echo '请以 root 运行'; exit 1; }
 test ! -e /etc/magpie-console/console.env || { echo '检测到已有安装，停止以保护配置'; exit 1; }
+test ! -L console.env || { echo "Refusing a configuration symlink" >&2; exit 1; }
 test -s console.env || python3 -I deploy/configure.py
+test -f console.env && test "$(stat -c '%a' console.env)" = 600 || { echo "Require a regular console.env with mode 600" >&2; exit 1; }
+test ! -L dist && test ! -L dist/console.pyz || { echo "Unsafe build directory" >&2; exit 1; }
 python3 -I build.py
 if ! id magpie-console >/dev/null 2>&1; then
   useradd --system --home-dir /var/lib/magpie-console --shell /usr/sbin/nologin magpie-console

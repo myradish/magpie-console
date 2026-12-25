@@ -117,6 +117,16 @@ class Install(unittest.TestCase):
             setup.main()
         run.assert_not_called()
 
+    def test_partial_install_stops_before_credentials(self):
+        with patch.object(sys, "argv", ["setup", "--install", "--systemd"]), \
+             patch.object(sys, "platform", "linux"), patch.object(os, "geteuid", return_value=0), \
+             patch.object(Path, "is_dir", return_value=True), patch.object(os.path, "lexists", return_value=False), \
+             patch.object(subprocess, "run", side_effect=subprocess.CalledProcessError(1, "check")) as run, \
+             self.assertRaises(subprocess.CalledProcessError):
+            setup.main()
+        run.assert_called_once_with(["bash", "deploy/standalone.sh", "--check"], check=True)
+        self.assertFalse(setup.CONFIG.exists())
+
     def test_docs_local_links_and_language_entry_points(self):
         import re
         for p in [*ROOT.glob("*.md"), *(ROOT / "docs").glob("*.md")]:

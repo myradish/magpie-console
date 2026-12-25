@@ -221,6 +221,7 @@ def main():
                 stop("Use sudo bash install.sh --systemd on a Linux systemd host.", "请在 Linux systemd 主机上用 sudo 运行。")
             if os.path.lexists("/etc/magpie-console/console.env"):
                 stop("Already installed. Existing service preserved.", "已有安装，保留现有服务。")
+            subprocess.run(["bash", "deploy/standalone.sh", "--check"], check=True)
             subprocess.run(["/usr/bin/python3", "-I", "-c", "import sys; sys.exit(sys.version_info < (3,10))"], check=True)
             if not shutil.which("curl"):
                 stop("Install curl first.", "请先安装 curl。")

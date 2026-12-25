@@ -61,7 +61,7 @@ include /opt/magpie-console/console.inc;
 | 服务未启动 | 检查 18425 是否被占用。使用 `docker compose ps`、`docker compose logs --tail=50 console` 或 `sudo journalctl -u magpie-console -n 50`。分享日志前脱敏。 |
 | 网关检查失败 | 控制台可能已经启动。核对地址、管理密钥和 ID，应用配置后到「订阅账号」验证。 |
 | 登录后退回登录页 | 核对地址、端口和 ORIGIN 是否一致。使用 SSH 隧道的 localhost 或独立 HTTPS 站点。 |
-| 需要重试 | 重跑安装器会保留已生成配置。Compose 保留已有容器，systemd 检测到已安装服务会停止。 |
+| 需要重试 | 重跑安装器会保留已生成配置。Compose 保留已有容器，systemd 检测到已有服务文件或安装目录会停止。请先备份并检查残留文件再重试。 |
 
 **改配置**时，Compose 修改 `console.env` 后运行 `docker compose up -d --force-recreate console`。systemd 修改 `/etc/magpie-console/console.env` 后运行 `sudo systemctl restart magpie-console`。安装完成后将 systemd 的源码目录配置副本移到安全位置。
 

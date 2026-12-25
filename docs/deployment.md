@@ -61,7 +61,7 @@ Run `sudo nginx -t && sudo systemctl reload nginx`. Open `https://console.exampl
 | Service won't start | Check `docker compose ps` and `docker compose logs --tail=50 console` or `sudo journalctl -u magpie-console -n 50`. Verify port 18425 is free. Redact logs before sharing. |
 | Gateway check failed | The console may be running. Check the URL, key and ID, then apply the changes below. Verify **Subscriptions** after signing in. |
 | Login does not persist | Match `ORIGIN` exactly, including port. Use localhost over SSH or a dedicated HTTPS site. |
-| Need to retry | Repeating setup preserves the generated files. Compose keeps existing containers. An installed systemd service is never overwritten. |
+| Need to retry | Repeating setup preserves the generated files. Compose keeps existing containers. Existing systemd service files or installation directories stop setup. Back up and review any partial installation before retrying. |
 
 **Change settings** in `console.env` for Compose or `/etc/magpie-console/console.env` for systemd. Apply with `docker compose up -d --force-recreate console` or `sudo systemctl restart magpie-console`. The systemd copy is authoritative. Store the original securely outside the checkout after installation.
 

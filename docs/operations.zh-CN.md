@@ -42,7 +42,7 @@ python3 -I deploy/configure.py
 sudo bash deploy/standalone.sh
 ```
 
-脚本遇到旧配置会停止。服务监听 127.0.0.1:18425，配置保存在 /etc/magpie-console/console.env。将 /opt/magpie-console/console.inc 引入 HTTPS server，检查配置后重载代理。后续升级时备份状态，重新构建，以 root 属主和 0644 权限替换 /opt/magpie-console/console.pyz 并重启服务。需要签名在线升级时，先检查下文固定布局，再使用 deploy/install.sh。
+脚本遇到已有安装目录或服务文件会停止，请先备份并检查。服务监听 127.0.0.1:18425，配置保存在 /etc/magpie-console/console.env。将 /opt/magpie-console/console.inc 引入 HTTPS server，检查配置后重载代理。后续升级时备份状态，重新构建，以 root 属主和 0644 权限替换 /opt/magpie-console/console.pyz 并重启服务。需要签名在线升级时，先检查下文固定布局，再使用 deploy/install.sh。
 
 ### Docker Compose
 

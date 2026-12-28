@@ -1,6 +1,6 @@
 # 控制台 API 接入指南
 
-适用于 v0.13.0 和 v0.13.1。HTTPS 基础路径为 /magpie-console/，接口与应用一起发布。本文为接入契约。控制台调用的上游协议见 [Magpie 管理接口](https://github.com/yetone/magpie/blob/main/docs/reference.md)。
+适用于 v0.13.0 至 v0.13.2。HTTPS 基础路径为 /magpie-console/，接口与应用一起发布。本文为接入契约。控制台调用的上游协议见 [Magpie 管理接口](https://github.com/yetone/magpie/blob/main/docs/reference.md)。
 
 v0.12.0 在浏览器本地切换界面语言。管理 API 的请求字段、状态码、返回值和错误原文保持不变。告警筛选等操作仍提交原始值。语言包通过浏览器导入，无需向 API 上传文件。文件格式见[语言包指南](language-packs.md)。
 

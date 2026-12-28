@@ -33,4 +33,6 @@ macOS 可用 `shasum -a 256 -c SHA256SUMS`。将源码包解压到现有仓库�
 
 两个 README、控制台与默认分支的 `.github/FUNDING.yml` 共同提供个人赞助入口。仅使用维护者授权公开的静态收款码。核对 `app/wxpay.png` 和 `app/alipay.png` 与来源图片的扫码内容及收款人，确保无额外个人资料。替换时同步更新 `scripts/package.py` 的 SHA-256 清单。原图、付款授权码和交易截图不进入仓库。请注意公开分发后的图片可以被下载和复制。
 
-在仓库设置中启用 Sponsorships，并核对 Sponsor 菜单中的爱发电和 README 收款码入口。Patreon 主页目前可免费关注。访客确认 `https://www.patreon.com/c/myradish` 可访问并可赞助后，取消 `.github/FUNDING.yml` 中 `patreon: myradish` 的注释，设置 `app/app.js` 中的 `patreonPublished` 为 `true`，在中英文 README 顶部及赞助段落加入同一主页链接。重新运行测试和打包检查。
+在仓库设置中启用 Sponsorships，核对 Sponsor 菜单中的 Patreon、爱发电和 README 收款码入口。以访客身份打开 [Patreon](https://www.patreon.com/c/myradish)，确认三个付费档位及自选金额说明。访客可能看到本地货币价格。页面可访问仅代表入口可用，收款和提现需另行核实。
+
+变更时同步检查 `.github/FUNDING.yml` 的 `patreon` 用户名、中英文 README 和 `app/app.js` 的 `patreonPublished` 与链接。确认隐藏本机赞助入口时不会展示链接。重新测试并独立打包，保留已发布标签和附件。

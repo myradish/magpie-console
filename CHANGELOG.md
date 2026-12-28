@@ -1,5 +1,10 @@
 # 版本说明
 
+## v0.13.2 · 未发布 / Unreleased
+
+- 控制台「支持项目」、中英文 README 和 GitHub 赞助菜单新增 Patreon。已有的本机赞助显示设置继续生效。
+- Patreon is now available in the support dialog, both READMEs and the GitHub Sponsor menu. The console respects the existing visibility setting.
+
 ## v0.13.1
 
 - 内置管理员新密码使用独立随机盐和 PBKDF2-HMAC-SHA256。兼容旧记录。升级后按[密码迁移说明](docs/deployment.zh-CN.md#重置内置管理员密码)重置，降级时一并恢复旧配置。

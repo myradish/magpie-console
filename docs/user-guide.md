@@ -39,6 +39,6 @@ For a missing key, check the selected node, ownership, group scope and quota sta
 
 ## About and sponsorship
 
-After signing in, choose **About the project** at the end of the menu for the local version, maintainer, license, upstream project and issue tracker. On mobile, swipe along the menu. **Support the project** offers Afdian and personal WeChat Pay and Alipay codes. Select a code to enlarge it and verify the recipient before paying. Sponsorship is optional.
+After signing in, choose **About the project** at the end of the menu for the local version, maintainer, license, upstream project and issue tracker. On mobile, swipe along the menu. **Support the project** offers Patreon (from v0.13.2), Afdian and personal WeChat Pay and Alipay codes. Select a code to enlarge it and verify the recipient before paying. Sponsorship is optional.
 
 Administrators can clear **Show sponsorship links to everyone on this console** under **About the project** and save. Check the box again to restore the links. The setting applies to the console you signed in to, regardless of the selected node. Refresh other open tabs to see the change. The repository README is unaffected.

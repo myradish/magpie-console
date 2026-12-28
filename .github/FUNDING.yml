@@ -1,5 +1,4 @@
-# Enable once paid memberships are available.
-# patreon: myradish
+patreon: myradish
 custom:
   - "https://afdian.com/a/myradish"
   - "https://github.com/myradish/magpie-console/blob/main/README.md#support"

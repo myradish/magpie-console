@@ -755,8 +755,8 @@ async function copyGatewaySecret() {
   }
 }
 const projectHome = "https://github.com/myradish/magpie-console";
-// Enable once paid memberships are available. Keep destinations out of language packs.
-const patreonPublished = false;
+// Keep destinations out of language packs.
+const patreonPublished = true;
 function projectLink(url, label) {
   return `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">${esc(label)} ${icon("external")}</a>`;
 }

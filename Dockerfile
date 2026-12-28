@@ -1,10 +1,10 @@
-FROM python:3.12-slim AS builder
+FROM python:3.15-slim AS builder
 WORKDIR /src
 COPY app ./app
 COPY build.py .
 RUN python -B build.py
 
-FROM python:3.12-slim
+FROM python:3.15-slim
 ARG WITH_SSO=0
 COPY requirements-sso.txt /tmp/
 RUN if [ "$WITH_SSO" = "1" ]; then python -m pip install --no-cache-dir -r /tmp/requirements-sso.txt; fi \

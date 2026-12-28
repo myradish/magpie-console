@@ -1,0 +1,26 @@
+name: Feature request / 功能建议
+description: Describe a workflow and the result you need / 描述场景和目标
+title: "[Feature] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use fictional examples. 请使用虚构示例，不要上传账号资料或密钥。
+  - type: textarea
+    id: workflow
+    attributes:
+      label: What are you trying to do? / 想完成什么操作？
+      description: Include who needs this and what is difficult today. 请介绍使用角色和当前困难。
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: Desired outcome / 希望的结果
+      description: Give one example of success, including permission boundaries. 请举例说明如何验收及权限范围。
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives tried / 尝试过的替代方法

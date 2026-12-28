@@ -1,6 +1,12 @@
 # Magpie Console
 
-[English](README.md) · [安装](docs/deployment.zh-CN.md) · [使用指南](docs/user-guide.zh-CN.md) · [全部截图](docs/screenshots.md) · [API](docs/api-guide.md) · [更新记录](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-0.13.1-1557B9)](CHANGELOG.md)
+[![Build](https://github.com/myradish/magpie-console/actions/workflows/release.yml/badge.svg?branch=main)](https://github.com/myradish/magpie-console/actions/workflows/release.yml)
+[![Python](https://img.shields.io/badge/python-3.10%2B-3776AB)](https://www.python.org/)
+[![MIT](https://img.shields.io/badge/license-MIT-27805C)](LICENSE)
+[![Sponsor](https://img.shields.io/badge/sponsor-myradish-B33669)](#支持项目)
+
+[English](README.md) · [安装](docs/deployment.zh-CN.md) · [使用指南](docs/user-guide.zh-CN.md) · [全部截图](docs/screenshots.md) · [API](docs/api-guide.md) · [更新记录](CHANGELOG.md) · [♡ 支持项目](#支持项目) · [爱发电](https://afdian.com/a/myradish) · [路线图](ROADMAP.md) · [社区准则](CODE_OF_CONDUCT.md)
 
 **为自托管 [Magpie](https://github.com/yetone/magpie) 提供的独立 Web 管理控制台。** 在一个页面查看多台网关的订阅余量，为团队分配账号组和调用密钥，按人追踪用量与费用。
 
@@ -47,6 +53,16 @@ bash install.sh --lang zh
 ## 参与项目
 
 欢迎[提交改进和翻译](CONTRIBUTING.md)。反馈问题请附版本、部署方式和脱敏复现步骤。漏洞与凭据问题请按[安全报告](SECURITY.md)处理。维护者可参考[发布检查](docs/releasing.md)。
+
+## 支持项目
+
+如果 Magpie Console 帮你节省了管理网关的时间，欢迎通过 [爱发电](https://afdian.com/a/myradish) 或下方收款码支持维护者 **myradish**。赞助完全自愿，所有功能均可免费使用。在 GitHub 上加星、反馈问题或改进文档也很有帮助。
+
+扫码前请确认来自 [项目原仓库](https://github.com/myradish/magpie-console)，付款前请核对收款人。点击图片可查看大图。
+
+| 微信支付 | 支付宝 |
+| :---: | :---: |
+| <a href="app/wxpay.png"><img src="app/wxpay.png" width="192" alt="微信个人收款码"></a> | <a href="app/alipay.png"><img src="app/alipay.png" width="192" alt="支付宝个人收款码"></a> |
 
 ## 许可与来源
 

@@ -123,6 +123,14 @@ def key_period(usage):
     return {"month": "每月", "day": "每天", "week": "每周"}.get(unit, "")
 
 
+def subscription_name(account, index):
+    for field in ("alias", "label", "user"):
+        name = reporting.label(account.get(field), allow_email=True)
+        if name:
+            return name
+    return f"账号 {index:02d}"
+
+
 def samples(cfg):
     users = m.user_list()
     yield "同步", "policy", "共享限额同步", "策略检查", bool(users["error"])
@@ -151,7 +159,7 @@ def samples(cfg):
         for index, a in enumerate(gw.gateway("subscriptions", {}), 1):
             if a["issue"] or not a.get("pin"):
                 continue
-            label = reporting.account_name(a, index)
+            label = subscription_name(a, index)
             if cfg.get("deadlineDays"):
                 yield from deadline_event(a, label, cfg["deadlineDays"])
             if not cfg["subscription"]:
@@ -193,7 +201,8 @@ def notification(message, details):
         identity = ref.rsplit("/", 1)[0] if kind != "本期截止" else ref
         name = kind + " #" + hashlib.sha256(identity.encode()).hexdigest()[:6]
     title = warning if active else recovery
-    body = f"{'告警' if active else '恢复'} · {title} · {reporting.label(name)}\n{detail}"
+    display = reporting.label(name, allow_email=details and kind in ("订阅", "本期截止"))
+    body = f"{'告警' if active else '恢复'} · {title} · {display}\n{detail}"
     if active:
         body += "\n" + advice
     return seq, active, title, cards.block(body)

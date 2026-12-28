@@ -72,3 +72,30 @@ Run `sudo nginx -t && sudo systemctl reload nginx`. Open `https://console.exampl
 - Check `curl -fsS http://127.0.0.1:18425/magpie-console/health`, then verify sign-in, access scope and key states. On failure, restrict access and restore the matching snapshot before reopening. Standalone installs disable in-browser updates.
 
 See the [advanced operations reference in Chinese](operations.zh-CN.md) for manual installs, optional OIDC, signed updates and older migrations.
+
+## Sponsorship visibility
+
+Version 0.13.0 bundles two public QR images. No migration, extra dependency or outbound server connection is required. Links are visible by default. Administrators can hide them under **About the project**. Include `support-visible.json` in full state backups. Earlier versions ignore this file. Hiding links does not remove images from source or distributed packages.
+
+## Reset the built-in password
+
+Starting with 0.13.1, new installations and resets use PBKDF2-HMAC-SHA256 with 600,000 iterations and a fresh 16-byte salt. Existing 64-character lowercase SHA-256 records still work. Upgrading leaves the file untouched. Migrate each node by explicitly resetting its password **after** the upgraded application is running.
+
+1. Keep an operator shell open. Confirm the active configuration path and back up the previous application and configuration in a private location outside the checkout. Keep the file owner-only (0600). Avoid concurrent edits.
+2. From a trusted 0.13.1 or newer source tree, run the command for your deployment as the file owner. Enter a new unique password twice. The tool updates only the single PASSWORD_HASH entry. Do not send passwords as arguments.
+
+   **Compose**
+
+   ```sh
+   python3 -I deploy/configure.py --reset-admin console.env
+   docker compose up -d --build --force-recreate console
+   ```
+
+   **systemd**
+
+   ```sh
+   sudo python3 -I deploy/configure.py --reset-admin /etc/magpie-console/console.env
+   sudo systemctl restart magpie-console.service
+   ```
+
+3. Check `/magpie-console/health`, then sign in as `madmin` in a private window. A restart ends existing sessions. Your second factor stays enabled. If login fails, restore the saved configuration and restart or recreate the service. Before downgrading to a version below 0.13.1, restore a compatible configuration and the previous application together. Retire any restored old password promptly.

@@ -7,3 +7,5 @@
 !app/VERSION
 !build.py
 !requirements-sso.txt
+!app/wxpay.png
+!app/alipay.png

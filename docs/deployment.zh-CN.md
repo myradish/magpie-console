@@ -72,3 +72,30 @@ include /opt/magpie-console/console.inc;
 - 用 `curl -fsS http://127.0.0.1:18425/magpie-console/health` 核对版本，再验证登录、授权和密钥状态。失败时先限制访问，恢复同一快照后再开放。独立安装默认关闭网页升级。
 
 更多内容见[手动部署、OIDC、签名升级及历史版本迁移](operations.zh-CN.md)。
+
+## 项目赞助显示
+
+v0.13.0 随应用提供两张静态收款码，无额外依赖、迁移或服务器出站请求。默认显示。可在「关于项目」关闭，设置保存在状态目录的 `support-visible.json`，整机备份时一并保留。界面隐藏不能撤回源码或分发包中的公开图片。回退至旧版时该文件不生效。
+
+## 重置内置管理员密码
+
+从 v0.13.1 起，新装和重置使用 PBKDF2-HMAC-SHA256，每次随机生成 16 字节盐并迭代 60 万次。旧版 64 位小写十六进制 SHA-256 摘要仍可登录，升级不会自动更新配置。建议逐节点先升级程序，验证登录后再主动重置密码，完成迁移。
+
+1. 保留运维终端，确认正在使用的配置路径。把旧程序和配置备份到项目目录之外的私有位置。配置权限保持 0600，不要同时编辑文件。
+2. 在可信的新版源码目录，以文件所有者身份按部署方式选择一组命令。按提示输入两次新的独立随机密码。工具只替换唯一的 PASSWORD_HASH 配置项。不要把密码写入命令行。
+
+   **Compose**
+
+   ```sh
+   python3 -I deploy/configure.py --reset-admin console.env --lang zh
+   docker compose up -d --build --force-recreate console
+   ```
+
+   **systemd**
+
+   ```sh
+   sudo python3 -I deploy/configure.py --reset-admin /etc/magpie-console/console.env --lang zh
+   sudo systemctl restart magpie-console.service
+   ```
+
+3. 检查 `/magpie-console/health`，用隐私窗口验证 `madmin` 新密码。重启会结束旧会话，原有二次验证仍生效。失败时恢复备份配置并重建容器或重启服务。降级到 v0.13.1 之前的版本时，必须同时恢复旧程序和兼容旧版的配置，尽快轮换恢复使用的旧密码。

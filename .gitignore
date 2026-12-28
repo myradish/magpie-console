@@ -44,3 +44,10 @@ backups/
 update.json
 console.env*
 !deploy/console.env.example
+
+# Original payment posters and the instance's local display preference.
+/.admin-*
+/wxpay.jpg
+/alipay.jpg
+support-visible.json
+support-visible.json.tmp

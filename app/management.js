@@ -136,6 +136,7 @@ function logs(d) {
   );
 }
 const actions = {
+  "support-visibility": "调整赞助入口",
   "pool-limit": "组共享限额",
   "apply-route": "应用调度建议",
   "fleet-apply": "分发用户策略",

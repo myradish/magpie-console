@@ -35,10 +35,10 @@ class FeishuTest(unittest.TestCase):
             card = send.call_args.args[1]
             self.assertEqual(card["header"]["template"], "red")
             text = cards.as_text(card)
-            for part in ("研发", "账号 01", "订阅额度不足", "Codex", "Plus", "7D", "剩余 10.0%",
+            for part in ("研发", "test@example.org", "订阅额度不足", "Codex", "Plus", "7D", "剩余 10.0%",
                          "阈值 ≤ 10%", "重置 12-25 23:00", "账号重置次数 1", "北京时间"):
                 self.assertIn(part, text)
-            for private in ("private-pin", "test@example.org", "mock-example"):
+            for private in ("private-pin", "账号 01", "mock-example"):
                 self.assertNotIn(private, text)
             self.window.update(used=None, remaining=float("nan"))
             alerts.poll()
@@ -49,7 +49,45 @@ class FeishuTest(unittest.TestCase):
             self.assertEqual(recovery["header"]["template"], "green")
             self.assertIn("剩余 45.0%", cards.as_text(recovery))
             self.assertIn("重置 未知", cards.as_text(recovery))
+            self.assertIn("test@example.org", cards.as_text(recovery))
             self.assertEqual([e["sent"] for e in alerts.settings("alerts", {})["events"]], ["已通知"]*2)
+
+    def test_subscription_alert_matches_list_and_preserves_dedup(self):
+        first = dict(self.account, pin="first", alias="团队甲", windows=[])
+        email = "project.owner+subscription@example.org"
+        self.account.update(label=email, user="internal", until="2026-12-26T12:00:00Z")
+        alerts.settings("save-alerts", dict(self.cfg, deadlineDays=3))
+        with patch.object(gw, "gateway", return_value=[first, self.account]), \
+             patch.object(alerts.time, "time", return_value=self.now.timestamp()), patch.object(r, "deliver") as send:
+            alerts.poll()
+            text = cards.as_text(send.call_args.args[1])
+            self.assertEqual(text.count(email), 2)
+            self.assertNotIn("账号 02", text)
+            self.assertEqual(alerts.settings("alerts", {"q": email})["total"], 2)
+            self.account.update(alias="团队乙")
+            alerts.poll()
+            send.assert_called_once()
+            self.window.update(remaining=50)
+            alerts.poll()
+            self.assertIn("团队乙", cards.as_text(send.call_args.args[1]))
+            self.assertNotIn(email, cards.as_text(send.call_args.args[1]))
+
+    def test_subscription_without_details_is_anonymous(self):
+        r.settings("save-daily", dict(enabled=False, includeDetails=False))
+        with patch.object(gw, "gateway", return_value=[self.account]), patch.object(r, "deliver") as send:
+            alerts.poll()
+            text = cards.as_text(send.call_args.args[1])
+            self.assertIn("订阅 #", text)
+            self.assertNotIn(self.account["user"], text)
+            self.assertNotIn(self.account["pin"], text)
+
+    def test_subscription_alert_fallbacks(self):
+        with patch.object(gw, "gateway", return_value=[self.account]):
+            for value, expected in [(None, "账号 01"), ("   ", "账号 01"), ("sk-secret@example.org", "已隐藏"),
+                                    ("https://example.org/token", "已隐藏"), ("小组甲", "小组甲")]:
+                self.account.update(user=value)
+                row = next(row for row in alerts.samples(self.cfg) if row[0] == "订阅")
+                self.assertEqual(row[2], expected)
 
     def test_hidden_names_and_multi_event_delivery(self):
         r.settings("save-daily", dict(enabled=False, includeDetails=False))

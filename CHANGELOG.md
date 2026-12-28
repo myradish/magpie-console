@@ -1,9 +1,22 @@
 # 版本说明
 
-## 未发布 · 安装与发布工具
+## v0.13.1
+
+- 内置管理员新密码使用独立随机盐和 PBKDF2-HMAC-SHA256。兼容旧记录。升级后按[密码迁移说明](docs/deployment.zh-CN.md#重置内置管理员密码)重置，降级时一并恢复旧配置。
+- 新增中英文问题模板、贡献检查、社区准则、路线图和每周依赖更新检查。应用接口和数据库结构不变。
+- New installations and password resets use salted PBKDF2. Existing passwords remain valid. Read the [migration and rollback guide](docs/deployment.md#reset-the-built-in-password) before resetting the built-in account.
+
+## v0.13.0
+
+- 新增中英文赞助入口和关于项目页面，支持爱发电及微信、支付宝个人收款码。管理员可在「关于项目」中对所有用户隐藏本机入口。支持项目完全自愿。
+- 增加本机赞助显示设置与审计，详见 [API 指南](docs/api-guide.md)。无需迁移数据库。
 
 - 新增一键安装、默认英文的中英文安装与使用指南，保留中文运维及功能参考。
 - 扩展敏感文件忽略规则。每次推送与拉取请求进行密钥扫描。已安装的服务无需迁移。
+
+## v0.12.1
+
+订阅额度、恢复和截止告警使用订阅列表中的账号名。开启明细的飞书群可见完整账号邮箱，关闭明细仍匿名。日报展示和去重规则不变。
 
 ## v0.12.0
 

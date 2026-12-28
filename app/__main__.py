@@ -13,6 +13,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import accounts
+import admin_password
 import backups
 import insights
 import security
@@ -56,6 +57,14 @@ def write(name, data):
     tmp = STATE / (name + ".tmp")
     tmp.write_text(json.dumps(data))
     tmp.replace(STATE / name)
+
+
+def support_visible():
+    try:
+        return read("support-visible.json", True) is True
+    except (ValueError, OSError):
+        # A damaged preference must not prevent login or expose hidden links.
+        return False
 
 
 def session_id(sid):
@@ -283,7 +292,7 @@ class Handler(BaseHTTPRequestHandler):
             data = json.dumps(data, ensure_ascii=False, allow_nan=False).encode()
         self.send_response(status)
         self.send_header("Cache-Control", "no-store")
-        self.send_header("Content-Type", mime + "; charset=utf-8")
+        self.send_header("Content-Type", mime if mime == "image/png" else mime + "; charset=utf-8")
         self.send_header("Content-Length", str(len(data)))
         self.send_header("Content-Security-Policy", "default-src 'self'; style-src 'self' 'unsafe-inline'; "
                          "object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
@@ -299,6 +308,10 @@ class Handler(BaseHTTPRequestHandler):
         if self.path == PREFIX + "health":
             return self.reply({"version": VERSION})
         route = self.path.partition("?")[0].removeprefix(PREFIX)
+        if route in ("wxpay.png", "alipay.png"):
+            if not support_visible():
+                return self.reply({}, 404)
+            return self.reply(asset(route), mime="image/png")
         if route not in assets:
             return self.reply({}, 404)
         name, mime = assets[route]
@@ -373,7 +386,8 @@ class Handler(BaseHTTPRequestHandler):
                 return {}
         accounts.validate(person)
         if op == "me":
-            return dict(name=person["name"], role=person["role"], id=person["id"], version=VERSION)
+            return dict(name=person["name"], role=person["role"], id=person["id"],
+                        version=VERSION, supportVisible=support_visible())
         if op in ("security","revoke-session","password","factor-start","factor-enable","factor-disable"):
             if data.get("node","local") != "local":
                 raise Problem("登录安全只允许本机操作",403)
@@ -402,6 +416,15 @@ class Handler(BaseHTTPRequestHandler):
             self.trace("denied", {}, actor, "local")
             raise Problem(accounts.DENIED, 403)
         self.trace(op, args, actor, data.get("node", "local"))
+        if op == "support-visibility":
+            if data.get("node", "local") != "local":
+                raise Problem("只能更改本机的赞助设置", 403)
+            if set(args) != {"visible"} or type(args["visible"]) is not bool:
+                raise Problem("赞助设置无效")
+            with lock:
+                write("support-visible.json", args["visible"])
+            self.event["target"] = "on" if args["visible"] else "off"
+            return {"supportVisible": args["visible"]}
         if op in ("nodes", "add-node", "remove-node"):
             return manage(op, args)
         node = data.get("node", "local")
@@ -458,7 +481,8 @@ if __name__ == "__main__":
     required = ("GATEWAY_KEY","GATEWAY","NODE_NAME","ORIGIN","PASSWORD_HASH","CONTROL_ID","PEER_TOKEN")
     if not all(os.getenv(k,"").strip() for k in required):
         raise SystemExit("节点缺少必要环境变量，请检查 console.env")
-    security.networks("TRUSTED_PROXIES")
+    if not re.fullmatch(admin_password.FORMAT, os.environ["PASSWORD_HASH"]):
+        raise SystemExit("PASSWORD_HASH 格式无效，请检查 console.env")
     security.networks("ALLOWED_NETWORKS")
     management.initialize()
     alerts.initialize()

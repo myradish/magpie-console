@@ -16,7 +16,7 @@ out.mkdir(exist_ok=True)
 path = out / "console.pyz"
 with zipfile.ZipFile(path, "w") as z:
     for p in sorted((root / "app").iterdir()):
-        if p.suffix in (".py", ".html", ".css", ".js") or p.name == "VERSION":
+        if p.suffix in (".py", ".html", ".css", ".js") or p.name in ("VERSION", "wxpay.png", "alipay.png"):
             if p.is_symlink() or not p.is_file():
                 raise SystemExit("Invalid app source")
             z.writestr(zipfile.ZipInfo(p.name), p.read_bytes(), zipfile.ZIP_DEFLATED)

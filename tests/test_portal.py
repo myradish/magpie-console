@@ -12,6 +12,7 @@ from unittest.mock import patch
 
 from test_console import load
 import accounts
+import admin_password
 import gateway as gw
 import management as m
 import reporting as reports
@@ -66,6 +67,55 @@ class PortalTest(unittest.TestCase):
         with self.assertRaises(gw.Problem) as exc:
             self.api(*args, **kwargs)
         self.assertEqual(exc.exception.status, code)
+
+    def test_builtin_pbkdf2_and_invalid_records(self):
+        pw = "sample-admin-测试-password"
+        record = admin_password.encode(pw)
+        with patch.dict(os.environ, PASSWORD_HASH=record):
+            self.failure(401, "login-start", dict(name="madmin", password="wrong"))
+            self.assertTrue(self.api("login-start", dict(name="madmin", password=pw)))
+        for bad in ("", record + "x", record.replace("600000", "999999999"),
+                    record.replace("600000", "1"), record[:-1], "x"*64):
+            with patch.object(admin_password, "derive") as derive:
+                self.assertFalse(admin_password.matches(pw, bad))
+                derive.assert_not_called()
+        for bad in (None, "", 7, "a"*257, "\udfff"):
+            self.assertFalse(admin_password.matches(bad, record))
+
+    def test_local_support_preference(self):
+        root = self.api("login", {"name": "madmin", "password": "builtin"})
+        self.api("configure-login", dict(id=self.uid, role="user", password=self.pw), root)
+        user = self.api("login", self.login)
+        op, hide = "support-visibility", {"visible": False}
+        self.assertIs(self.api("me", sid=user)["supportVisible"], True)
+        self.failure(401, op, hide)
+        self.failure(403, op, hide, user)
+        self.failure(403, op, hide, root, "other")
+        for args in ({}, {"visible": 1}, {"visible": "false"}, dict(hide, extra=1)):
+            self.failure(400, op, args, root)
+        self.assertEqual(self.api(op, hide, root), {"supportVisible": False})
+        self.assertFalse(self.api("me", sid=user)["supportVisible"])
+        server = load("restart", "app/__main__.py")
+        server.STATE = self.root
+        self.assertFalse(server.support_visible())
+        (self.root / "support-visible.json").write_text("broken")
+        self.assertFalse(self.api("me", sid=root)["supportVisible"])
+        self.api(op, {"visible": True}, root)
+        self.assertTrue(server.support_visible())
+
+    def test_local_support_images(self):
+        handler = self.web.Handler.__new__(self.web.Handler)
+        with patch.object(handler, "reply") as reply:
+            for name in ("wxpay.png", "alipay.png"):
+                handler.path = self.web.PREFIX + name
+                handler.do_GET()
+                reply.assert_called_with(self.web.asset(name), mime="image/png")
+                self.assertTrue(self.web.asset(name).startswith(b"\x89PNG"))
+            self.web.write("support-visible.json", False)
+            for name in ("wxpay.png", "alipay.png", "wxpay.jpg", "alipay.jpg"):
+                handler.path = self.web.PREFIX + name
+                handler.do_GET()
+                reply.assert_called_with({}, 404)
 
     def test_builtin_admin_name_and_reservation(self):
         for name in (None, "", "   ", "admin", "alice"):

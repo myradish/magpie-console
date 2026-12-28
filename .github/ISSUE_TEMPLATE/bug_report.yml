@@ -1,0 +1,46 @@
+name: Bug report / 问题反馈
+description: Report a reproducible problem using sample data / 用模拟数据说明问题
+title: "[Bug] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        For security issues use [SECURITY.md](https://github.com/myradish/magpie-console/blob/main/SECURITY.md).
+        请勿公开漏洞细节、密钥、手机号、邮箱、订阅信息、节点地址、原始日志或未脱敏截图。
+  - type: input
+    id: versions
+    attributes:
+      label: Console and Magpie versions / 控制台与网关版本
+      placeholder: "Console v0.13.1, Magpie version, OS, browser"
+    validations:
+      required: true
+  - type: dropdown
+    id: deployment
+    attributes:
+      label: Installation / 安装方式
+      options:
+        - Docker Compose
+        - systemd
+        - Other / 其他
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce / 复现步骤
+      description: Include your role and a minimal example with fictional data. 请说明操作角色和最小复现步骤。
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: Expected and actual results / 预期与实际结果
+    validations:
+      required: true
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Privacy / 隐私
+      options:
+        - label: I removed private data and credentials. 我已移除个人信息和凭据。
+          required: true

@@ -1,6 +1,6 @@
 """Console identities. Magpie gateway credentials never authenticate a browser."""
 from datetime import datetime, timedelta
-import hashlib
+import admin_password
 import hmac
 import os
 import re
@@ -11,7 +11,6 @@ import gateway as gw
 import management as m
 import pools
 
-ROUNDS = 600_000
 ROOT = {"id": "", "role": "admin", "name": m.BUILTIN_NAME, "revision": ""}
 DENIED = "无权访问此功能"
 
@@ -19,7 +18,7 @@ DENIED = "无权访问此功能"
 def digest(password, salt):
     if not isinstance(password, str) or len(password) > 256:
         raise gw.Problem("密码格式不正确")
-    return hashlib.pbkdf2_hmac("sha256", password.encode(), salt, ROUNDS)
+    return admin_password.derive(password, salt)
 
 
 def configure(args, *, password_only=False):
@@ -80,7 +79,7 @@ def verify(name, password):
     if not name:
         return None
     if name.casefold() == m.BUILTIN_NAME:
-        if hmac.compare_digest(hashlib.sha256(password.encode()).hexdigest(), os.environ["PASSWORD_HASH"]):
+        if admin_password.matches(password, os.environ["PASSWORD_HASH"]):
             return ROOT
         return None
     with m.db() as c:

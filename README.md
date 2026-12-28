@@ -1,6 +1,12 @@
 # Magpie Console
 
-[简体中文](README.zh-CN.md) · [Screenshots](docs/screenshots.md) · [Installation](docs/deployment.md) · [User guide](docs/user-guide.md) · [API (中文)](docs/api-guide.md)
+[![Version](https://img.shields.io/badge/version-0.13.1-1557B9)](CHANGELOG.md)
+[![Build](https://github.com/myradish/magpie-console/actions/workflows/release.yml/badge.svg?branch=main)](https://github.com/myradish/magpie-console/actions/workflows/release.yml)
+[![Python](https://img.shields.io/badge/python-3.10%2B-3776AB)](https://www.python.org/)
+[![MIT](https://img.shields.io/badge/license-MIT-27805C)](LICENSE)
+[![Sponsor](https://img.shields.io/badge/sponsor-myradish-B33669)](#support)
+
+[简体中文](README.zh-CN.md) · [Screenshots](docs/screenshots.md) · [Installation](docs/deployment.md) · [User guide](docs/user-guide.md) · [API (中文)](docs/api-guide.md) · [♡ Support](#support) · [Afdian](https://afdian.com/a/myradish) · [Roadmap](ROADMAP.md) · [Community guidelines](CODE_OF_CONDUCT.md)
 
 An independent web console for self-hosted [Magpie](https://github.com/yetone/magpie) gateways. Check subscription capacity across nodes, assign access to a team, and trace requests and estimated costs back to a user or key.
 
@@ -36,6 +42,16 @@ Accept the network and service defaults if they match your Magpie installation. 
 | ![Request and model usage](docs/screenshots/usage.png) | ![Cost trends and rankings](docs/screenshots/costs.png) |
 
 [All screenshots](docs/screenshots.md) use fictional accounts and traffic. The console also supports alerts, scheduled Feishu reports, policy backups, and signed updates on managed nodes. The base service uses Python's standard library, SQLite and native JavaScript. Neither a separate database server nor a frontend toolchain is required.
+
+## Support
+
+If Magpie Console saves you time, you can support **myradish** on [Afdian](https://afdian.com/a/myradish) or use a personal payment code below. Sponsorship is optional. All features are free. Stars, bug reports and documentation fixes are welcome too.
+
+Check that you are viewing the [original repository](https://github.com/myradish/magpie-console) and verify the recipient before paying. Select a code to enlarge it.
+
+| WeChat Pay | Alipay |
+| :---: | :---: |
+| <a href="app/wxpay.png"><img src="app/wxpay.png" width="192" alt="WeChat Pay personal QR code"></a> | <a href="app/alipay.png"><img src="app/alipay.png" width="192" alt="Alipay personal QR code"></a> |
 
 ## License and attribution
 

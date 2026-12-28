@@ -40,7 +40,10 @@ class Install(unittest.TestCase):
     def test_defaults_mode_and_no_overwrite(self):
         values = self.configure()
         self.assertEqual(values["ORIGIN"], setup.LOCAL)
-        self.assertEqual(values["PASSWORD_HASH"], hashlib.sha256(b"synthetic-password").hexdigest())
+        record = values["PASSWORD_HASH"]
+        self.assertTrue(record.startswith("pbkdf2_sha256:600000:"))
+        self.assertTrue(setup.admin_password.matches("synthetic-password", record))
+        self.assertNotEqual(record, self.configure()["PASSWORD_HASH"])
         self.assertNotEqual(values["PEER_TOKEN"], self.configure()["PEER_TOKEN"])
         setup.write_new(setup.CONFIG, "".join(f"{k}={v}\n" for k, v in values.items()))
         self.assertEqual(setup.read_config(), values)
@@ -51,6 +54,55 @@ class Install(unittest.TestCase):
         setup.CONFIG.chmod(0o644)
         with self.assertRaises(SystemExit):
             setup.read_config()
+
+    def test_legacy_config_and_reset(self):
+        values = self.configure()
+        values["PASSWORD_HASH"] = hashlib.sha256(b"legacy").hexdigest()
+        setup.write_new(setup.CONFIG, "".join(f"{k}={v}\n" for k, v in values.items()))
+        self.assertEqual(setup.read_config(), values)
+        password = "new-synthetic-password"
+        output = io.StringIO()
+        with patch.object(sys, "argv", ["setup", "--reset-admin", str(setup.CONFIG)]), \
+             patch.object(setup.getpass, "getpass", side_effect=[password, password]), \
+             contextlib.redirect_stdout(output):
+            setup.main()
+        new = setup.read_config()
+        record = new["PASSWORD_HASH"]
+        self.assertTrue(setup.admin_password.matches(password, record))
+        self.assertFalse(setup.admin_password.matches("legacy", record))
+        self.assertEqual(new, dict(values, PASSWORD_HASH=record))
+        self.assertEqual(setup.CONFIG.stat().st_mode & 0o777, 0o600)
+        self.assertNotIn(password, setup.CONFIG.read_text() + output.getvalue())
+        self.assertNotIn(record, output.getvalue())
+
+    def test_reset_protects_custom_config_and_interrupted_writes(self):
+        path = setup.CONFIG
+        original = "# keep\nPASSWORD_HASH=\nDISABLE_UPDATES=1\n"
+        setup.write_new(path, original)
+        with patch.object(setup, "new_admin_hash", return_value="a"*64), \
+             patch.object(os, "replace", side_effect=OSError), self.assertRaises(OSError):
+            setup.reset_admin(path)
+        self.assertEqual(path.read_text(), original)
+        self.assertEqual(list(self.directory.iterdir()), [path])
+        with patch.object(setup, "new_admin_hash", return_value="a"*64):
+            setup.reset_admin(path)
+        self.assertEqual(path.read_text(), original.replace("HASH=", "HASH=" + "a"*64))
+        for bad in ("", "PASSWORD_HASH=unknown\n", original + "PASSWORD_HASH=\n"):
+            path.write_text(bad)
+            with self.assertRaises(SystemExit), patch.object(setup, "new_admin_hash") as prompt:
+                setup.reset_admin(path)
+            prompt.assert_not_called()
+            self.assertEqual(path.read_text(), bad)
+
+    def test_reset_refuses_changed_file(self):
+        path = setup.CONFIG
+        setup.write_new(path, "PASSWORD_HASH=\n")
+        def change():
+            path.write_text("# other edit\n")
+            return "b"*64
+        with patch.object(setup, "new_admin_hash", side_effect=change), self.assertRaises(SystemExit):
+            setup.reset_admin(path)
+        self.assertEqual(path.read_text(), "# other edit\n")
 
     def test_read_refuses_links_and_untrusted_overrides(self):
         setup.CONFIG.symlink_to(self.directory / "missing")

@@ -6,6 +6,8 @@ English · [简体中文](user-guide.zh-CN.md) · [Install](deployment.md) · [S
 
 Open [localhost](http://localhost:18425/magpie-console/) on the host or through the SSH tunnel. If you configured HTTPS, open `/magpie-console/` on that site. Select **English** from the globe menu. First-time administrators use `madmin` and the password set during installation. Enter a six-digit code only if prompted.
 
+For a lost or legacy built-in password, ask the host operator to [reset madmin](deployment.md#reset-the-built-in-password). This keeps two-factor authentication in place.
+
 | Role | Where to start |
 | --- | --- |
 | User | **My usage** shows your keys and usage. Manage sessions and two-factor authentication in **Sign-in security**. |
@@ -29,8 +31,14 @@ Open [localhost](http://localhost:18425/magpie-console/) on the host or through 
 | Trace a failure | Check **Live monitor**, filter **Request logs**, then look in **Audit log** for access changes. **Cost analysis** shows estimates and exports CSV. |
 | Protect access | Enable two-factor authentication under **Sign-in security**. Keep setup material private. Revoke old sessions. |
 | Connect another node | Install a console on each node. In **Nodes**, add its full HTTPS console URL and peer token. Protect the token like an administrator password. |
-| Send notifications | Configure a trusted robot in **Feishu reports**, preview the report and check recipients before enabling details. **Alerts** has a separate delivery switch. |
+| Send notifications | Configure a trusted robot in **Feishu reports**, preview the report and check recipients before enabling details. Detailed alerts may include full email addresses. **Alerts** has a separate delivery switch. |
 
 For a missing key, check the selected node, ownership, group scope and quota status. Never paste a key, authorization redirect, session cookie or policy backup into an issue.
 
 [Advanced reference in Chinese](reference.zh-CN.md) · [Language packs](language-packs.md) · [Security](../SECURITY.md)
+
+## About and sponsorship
+
+After signing in, choose **About the project** at the end of the menu for the local version, maintainer, license, upstream project and issue tracker. On mobile, swipe along the menu. **Support the project** offers Afdian and personal WeChat Pay and Alipay codes. Select a code to enlarge it and verify the recipient before paying. Sponsorship is optional.
+
+Administrators can clear **Show sponsorship links to everyone on this console** under **About the project** and save. Check the box again to restore the links. The setting applies to the console you signed in to, regardless of the selected node. Refresh other open tabs to see the change. The repository README is unaffected.

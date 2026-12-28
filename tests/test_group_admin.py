@@ -62,6 +62,9 @@ class GroupAdmin(unittest.TestCase):
         t.api("configure-login", self.cfg, self.root)
         self.sid = t.api("login", t.login)
 
+    def test_group_admin_cannot_change_support(self):
+        self.t.failure(403, "support-visibility", {"visible": False}, self.sid)
+
     def view(self):
         return self.t.api("managed-groups", sid=self.sid)
 

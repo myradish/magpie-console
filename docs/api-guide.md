@@ -1,8 +1,10 @@
 # 控制台 API 接入指南
 
-适用于 v0.12.0。HTTPS 基础路径为 /magpie-console/，接口与应用一起发布。本文为接入契约。控制台调用的上游协议见 [Magpie 管理接口](https://github.com/yetone/magpie/blob/main/docs/reference.md)。
+适用于 v0.13.0 和 v0.13.1。HTTPS 基础路径为 /magpie-console/，接口与应用一起发布。本文为接入契约。控制台调用的上游协议见 [Magpie 管理接口](https://github.com/yetone/magpie/blob/main/docs/reference.md)。
 
 v0.12.0 在浏览器本地切换界面语言。管理 API 的请求字段、状态码、返回值和错误原文保持不变。告警筛选等操作仍提交原始值。语言包通过浏览器导入，无需向 API 上传文件。文件格式见[语言包指南](language-packs.md)。
+
+v0.12.1 的 alerts 返回中，新增的订阅及本期截止事件使用备注、账号标签、登录名依次填充 label，允许完整邮箱，缺失时退回编号。q 可按该名称查询。飞书仅在 includeDetails 开启时显示此名称，关闭时仍使用匿名引用。历史事件保持原值。
 
 ## 协议与身份
 
@@ -24,6 +26,13 @@ curl -fsS -H "Authorization: Bearer $PEER_TOKEN" \
   -H 'Content-Type: application/json' \
   -d '{"op":"usage","args":{"period":"7d","offset":0}}' "$MC_BASE/api/peer"
 ```
+
+## v0.13.0 本机赞助入口
+
+- 登录后调用 `me` 新增布尔字段 `supportVisible`，缺省配置为开启。旧节点可能不返回此字段。
+- 管理员通过本机 `POST /magpie-console/api` 发送 `{"op":"support-visibility","node":"local","args":{"visible":false}}`，返回 `{"supportVisible":false}`。改为 `true` 可重新显示。操作幂等并写入审计，只影响当前实例。需要与其他管理操作相同的会话和来源校验，不能经节点令牌操作。
+- 未登录返回 401，用户、组管理员和非本机目标返回 403，缺少字段、非布尔值或多余参数返回 400。
+- `GET /magpie-console/wxpay.png` 和 `GET /magpie-console/alipay.png` 为随应用打包的公开静态图片，启用时返回 `image/png`，关闭时返回 404。控制台仅在登录后主动打开赞助对话框时加载图片。
 
 ## v0.11.0 分步登录与组内密钥
 

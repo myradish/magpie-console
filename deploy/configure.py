@@ -1,7 +1,6 @@
 """Interactive first install. Never source an environment file as shell code."""
 import argparse
 import getpass
-import hashlib
 import json
 import os
 from pathlib import Path
@@ -11,12 +10,16 @@ import shutil
 import stat
 import subprocess
 import sys
+import tempfile
 import time
 import warnings
 from urllib.parse import urlsplit
 from urllib.request import HTTPRedirectHandler, ProxyHandler, build_opener
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "app"))
+import admin_password
+
 CONFIG = Path("console.env")
 OVERRIDE = Path("compose.override.yaml")
 LOCAL = "http://localhost:18425"
@@ -26,7 +29,7 @@ FIELDS = {
     "NODE_NAME": r"[\w.-]{1,64}",
     "CONTROL_ID": r"[a-zA-Z0-9_.-]{1,128}",
     "GATEWAY_KEY": r"[a-zA-Z0-9_.=-]{12,512}",
-    "PASSWORD_HASH": r"[0-9a-f]{64}",
+    "PASSWORD_HASH": admin_password.FORMAT,
     "PEER_TOKEN": r"[A-Za-z0-9_-]{32,128}",
 }
 zh = False
@@ -95,6 +98,43 @@ def read_config():
     return values
 
 
+def new_admin_hash():
+    while True:
+        password = ask("New madmin password (16–256 characters)", "设置 madmin 密码（16 至 256 位）",
+                       private=True, valid=lambda s: 16 <= len(s) <= 256 and s.strip() == s and s.isprintable())
+        if password == getpass.getpass(msg("Confirm password: ", "确认密码: ")):
+            return admin_password.encode(password)
+        print(msg("Passwords differ. Try again.", "两次密码不同，请重试。"))
+
+
+def reset_admin(path):
+    """Replace only the admin record in a private, operator-owned file."""
+    original = read_safe(path)
+    lines = original.splitlines(keepends=True)
+    indexes = [i for i, line in enumerate(lines)
+               if re.match(r"^\s*(?:export\s+)?PASSWORD_HASH\s*=", line)]
+    if len(indexes) != 1:
+        stop("Expected one PASSWORD_HASH entry.", "需要唯一的 PASSWORD_HASH 配置。")
+    i = indexes[0]
+    key, _, value = lines[i].rstrip("\n").partition("=")
+    if key != "PASSWORD_HASH" or (value and not re.fullmatch(admin_password.FORMAT, value)):
+        stop("Unsupported PASSWORD_HASH entry.", "无法识别 PASSWORD_HASH 配置。")
+    lines[i] = "PASSWORD_HASH=" + new_admin_hash() + "\n"
+    with tempfile.NamedTemporaryFile(dir=path.parent, prefix=".admin-", mode="w",
+                                     encoding="utf-8", delete=False) as output:
+        temp = Path(output.name)
+        try:
+            output.writelines(lines)
+            output.flush()
+            os.fsync(output.fileno())
+            output.close()
+            if read_safe(path) != original:
+                stop("Configuration changed. Retry.", "配置已变化，请重试。")
+            os.replace(temp, path)
+        finally:
+            temp.unlink(missing_ok=True)
+
+
 def configure(default_gateway="", quick=False):
     origin = ask("Console origin (lowercase HTTPS, no path, omit :443)", "控制台地址（小写 HTTPS，不含路径和 :443）",
                  LOCAL if quick else "", valid=lambda s: valid_url(s, True))
@@ -104,14 +144,8 @@ def configure(default_gateway="", quick=False):
     kid = ask("Management key ID", "管理密钥 ID", valid=lambda s: re.fullmatch(FIELDS["CONTROL_ID"], s))
     key = ask("Management key (hidden)", "网关管理密钥（隐藏）", private=True,
               valid=lambda s: re.fullmatch(FIELDS["GATEWAY_KEY"], s))
-    while True:
-        password = ask("New madmin password (16–256 characters)", "设置 madmin 密码（16 至 256 位）",
-                       private=True, valid=lambda s: 16 <= len(s) <= 256 and s.strip() == s and s.isprintable())
-        if password == getpass.getpass(msg("Confirm password: ", "确认密码: ")):
-            break
-        print(msg("Passwords differ. Try again.", "两次密码不同，请重试。"))
     return dict(ORIGIN=origin, GATEWAY=gateway, NODE_NAME=name, CONTROL_ID=kid, GATEWAY_KEY=key,
-                PASSWORD_HASH=hashlib.sha256(password.encode()).hexdigest(), PEER_TOKEN=secrets.token_urlsafe(36))
+                PASSWORD_HASH=new_admin_hash(), PEER_TOKEN=secrets.token_urlsafe(36))
 
 
 def override(network):
@@ -196,12 +230,20 @@ def main():
     parser.add_argument("--lang", choices=("en", "zh"), default="en")
     parser.add_argument("--install", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--systemd", action="store_true", help="Linux systemd instead of Docker Compose")
+    parser.add_argument("--reset-admin", type=Path, metavar="FILE", help="Reset madmin in a private env file")
     args = parser.parse_args()
     zh = args.lang == "zh"
     if sys.version_info < (3, 10):
         stop("Python 3.10+ required.", "需要 Python 3.10+。")
     warnings.simplefilter("error", getpass.GetPassWarning)
     os.umask(0o077)
+    if args.reset_admin:
+        if args.install or args.systemd:
+            parser.error("--reset-admin requires a separate invocation of deploy/configure.py")
+        reset_admin(args.reset_admin)
+        print(msg("Updated madmin. Recreate the container or restart the service.",
+                  "madmin 密码已更新。请重建容器或重启服务。"))
+        return
     docker = args.install and not args.systemd
     network = "-"
     if args.install:

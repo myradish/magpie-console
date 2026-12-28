@@ -4,7 +4,7 @@
 
 ## 手动安装
 
-已有实例请先阅读[升级与回退](#升级至-v0120)。首次安装从下列两种方式选择一种。两者共用同一端口，默认关闭网页升级。只有需要网页升级且符合[固定布局](#环境与边界)时才使用[受管升级服务初装](#受管升级服务初装)。
+已有实例请先阅读[升级与回退](#升级至-v0121)。首次安装从下列两种方式选择一种。两者共用同一端口，默认关闭网页升级。只有需要网页升级且符合[固定布局](#环境与边界)时才使用[受管升级服务初装](#受管升级服务初装)。
 
 ### 准备工作
 
@@ -125,6 +125,10 @@ ExecStart=/opt/magpie-console/venv/bin/python -I /opt/magpie-console/console.pyz
 - ALLOWED_NETWORKS 使用逗号分隔 CIDR，空值不限制。它覆盖浏览器 API、登录和节点间 peer 请求，静态资源及 health 仍可访问。纳入中央节点出口和应急管理地址，保留主机控制台访问。
 - TRUSTED_PROXIES 未设置时仅信任 127.0.0.1/32 和 ::1/128，显式置空则忽略转发头。可信代理必须用真实客户端地址覆写 X-Real-IP。容器部署需确认容器看到的直接代理地址，仅信任具体代理。变更后重启，分别核对允许及拒绝来源。
 - 启用动态口令前同步时钟，离线保管绑定密钥。数据库包含动态口令种子和通知凭据，按敏感数据保护。内置管理员启用动态口令后也必须提供验证码。
+
+## 升级至 v0.12.1
+
+沿用签名升级流程，无新增配置或数据库迁移。已启用飞书明细的节点会在后续订阅告警和恢复通知中显示账号名称，可能包含完整邮箱。升级前核对接收群范围。关闭明细可继续匿名。保留原告警状态，升级无需重放通知。回退到 v0.12.0 可恢复旧应用，已记录的事件保留当时名称。
 
 ## 升级至 v0.12.0
 
@@ -288,7 +292,7 @@ openssl pkey -in ../signing.pem -pubout -out ../release.pem
 python3 build.py
 ```
 
-将 dist/console.pyz、deploy/ 和公钥 release.pem 复制到目标机临时安装目录。在该目录以 root 完成初装。先生成并安全保存随机管理密码，用其去除换行后的 SHA-256 小写十六进制摘要填充 PASSWORD_HASH。每个节点使用独立的高熵随机密码。以下命令创建独立管理密钥，执行前确认 mc-control 名称可用。
+在目标机准备受信源码树、dist/console.pyz 和公钥 release.pem。在源码根目录以 root 完成初装。配置文件先保留一行空值 `PASSWORD_HASH=`，写好其他字段后，执行 `python3 -I deploy/configure.py --reset-admin /etc/magpie-console/console.env --lang zh` 设置密码，再启动安装。迁移与回退见[重置内置管理员密码](deployment.zh-CN.md#重置内置管理员密码)。每个节点使用独立的高熵随机密码。以下命令创建独立管理密钥，执行前确认 mc-control 名称可用。
 
 ```sh
 umask 077
@@ -310,7 +314,7 @@ docker exec magpie magpie gateway-key admin "$CONTROL_ID" any
 |---|---|
 |NODE_NAME|列表中的本机名称|
 |ORIGIN|外部 HTTPS 源，例如 https://console.example.org，不带路径和尾斜线|
-|PASSWORD_HASH|随机管理密码摘要|
+|PASSWORD_HASH|由配置工具生成的带盐密码记录，兼容旧版 SHA-256 摘要|
 |PEER_TOKEN|节点间管理令牌，可用 python3 -c 'import secrets; print(secrets.token_urlsafe(36))' 生成|
 |GATEWAY|http://127.0.0.1:3425|
 |GATEWAY_KEY|initial 文件中的原生管理密钥，配置后清理临时副本|

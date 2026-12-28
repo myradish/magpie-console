@@ -1,5 +1,7 @@
 # 贡献说明
 
+请先阅读[社区准则](CODE_OF_CONDUCT.md)和[路线图](ROADMAP.md)。
+
 贡献目标为 [myradish/magpie-console](https://github.com/myradish/magpie-console)。提交前请确认有权按本项目的 [MIT 许可](LICENSE) 提供代码、文档和图片，保留第三方要求的署名。
 
 请用虚构数据描述问题、版本和预期行为。涉及安全问题时遵循 [安全报告](SECURITY.md)。不在测试中请求真实订阅、触发付费推理或向群聊发送消息。

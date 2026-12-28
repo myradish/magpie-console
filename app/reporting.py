@@ -130,10 +130,13 @@ def display_name(value):
     return value.strip()
 
 
-def label(value):
-    value = str(value or "")
+def label(value, *, allow_email=False):
+    value = str(value or "").strip()
     if re.search(r"(?i)https?://|(?:^|\s)(?:sk-|bearer\s)|[A-Za-z0-9_-]{40,}", value):
         return "已隐藏"
+    # Only a standalone account address may bypass the usual email masking.
+    if allow_email and len(value) <= 254 and re.fullmatch(r"[\w.+%'-]+@[\w-]+(?:\.[\w-]+)+", value):
+        return value
     words = value.split()
     return safe_label(" ".join(word[0] + "***" if "@" in word else word for word in words))[:32]
 

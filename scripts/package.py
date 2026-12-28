@@ -12,6 +12,14 @@ FILES = [
     ".gitignore",
     ".dockerignore",
     ".github/workflows/release.yml",
+    ".github/FUNDING.yml",
+    ".github/ISSUE_TEMPLATE/bug_report.yml",
+    ".github/ISSUE_TEMPLATE/feature_request.yml",
+    ".github/ISSUE_TEMPLATE/config.yml",
+    ".github/PULL_REQUEST_TEMPLATE.md",
+    ".github/dependabot.yml",
+    "CODE_OF_CONDUCT.md",
+    "ROADMAP.md",
     "README.md",
     "README.en.md",
     "README.zh-CN.md",
@@ -96,17 +104,37 @@ def screenshots(manifest):
     return images
 
 
+def payment_codes():
+    # Only the two reviewed, metadata-free crops belong in a release.
+    images = {}
+    for name, digest in {
+        "wxpay.png": "1b75cc68568153b7a610aa1875a9b9097f783b377195339475f23a7090c34e36",
+        "alipay.png": "5057ad42e6a7b66ea910f2612e7ba8ffa7837dad424b4b0ec3d8a3427ff9806a",
+    }.items():
+        path = ROOT / "app" / name
+        if not path.is_file() or path.resolve() != path:
+            raise SystemExit(f"收款码缺失或存在符号链接 {name}")
+        raw = path.read_bytes()
+        if hashlib.sha256(raw).hexdigest() != digest:
+            raise SystemExit(f"收款码校验失败 {name}")
+        images["app/" + name] = raw
+    return images
+
+
 def main():
     version = (ROOT / "app/VERSION").read_text().strip()
     if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version):
         raise SystemExit("版本无效")
     app = ["app/" + f for f in (
-        "VERSION __main__.py accounts.py alerts.py app.css app.js backups.py cards.py "
+        "VERSION __main__.py accounts.py admin_password.py alerts.py app.css app.js backups.py cards.py "
         "controls.js en.js i18n.js gateway.py index.html insights.py management.js management.py "
         "operations.py pools.py portal.js reporting.py scopes.js scopes.py security.py workspace.js"
     ).split()]
     source = FILES + app
     data = {name: check(name) for name in source}
+    codes = payment_codes()
+    app.extend(codes)
+    data.update(codes)
     data.update(screenshots(data["docs/screenshots/SHA256SUMS"]))
     subprocess.run([sys.executable, "-I", str(ROOT / "build.py")], check=True)
     out = ROOT / "dist"

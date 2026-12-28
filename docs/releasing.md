@@ -31,4 +31,6 @@ macOS 可用 `shasum -a 256 -c SHA256SUMS`。将源码包解压到现有仓库�
 
 每次推送、PR 和手动运行都会先扫描 Git 历史与检出文件。扫描器经 SHA-256 校验，启用内置规则和项目配置、机器人凭据规则。命中或扫描失败会阻止同一次工作流的构建和草稿生成。禁止把真实凭据用作测试样本。CI 在推送后运行，提交前仍应检查暂存内容并执行 `gitleaks git --pre-commit --staged --redact`。误提交真实凭据时优先撤销和轮换，再评估历史清理。
 
-如需赞助二维码，优先使用作者可管理的独立 HTTPS 赞助页。用另一台设备扫码，确认收款对象、页面展示的个人信息和链接有效期。确认可公开后，在两份 README 中链接该页面，并在默认分支的 `.github/FUNDING.yml` 使用 `custom` 指向完整页面地址。发布包需要包含的新增文件请显式加入 `scripts/package.py` 清单。不要将个人付款码、登录码、动态授权码或交易截图提交到 Git。
+两个 README、控制台与默认分支的 `.github/FUNDING.yml` 共同提供个人赞助入口。仅使用维护者授权公开的静态收款码。核对 `app/wxpay.png` 和 `app/alipay.png` 与来源图片的扫码内容及收款人，确保无额外个人资料。替换时同步更新 `scripts/package.py` 的 SHA-256 清单。原图、付款授权码和交易截图不进入仓库。请注意公开分发后的图片可以被下载和复制。
+
+在仓库设置中启用 Sponsorships，并核对 Sponsor 菜单中的爱发电和 README 收款码入口。Patreon 主页目前可免费关注。访客确认 `https://www.patreon.com/c/myradish` 可访问并可赞助后，取消 `.github/FUNDING.yml` 中 `patreon: myradish` 的注释，设置 `app/app.js` 中的 `patreonPublished` 为 `true`，在中英文 README 顶部及赞助段落加入同一主页链接。重新运行测试和打包检查。

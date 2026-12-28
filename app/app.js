@@ -754,7 +754,73 @@ async function copyGatewaySecret() {
     );
   }
 }
+const projectHome = "https://github.com/myradish/magpie-console";
+// Enable once paid memberships are available. Keep destinations out of language packs.
+const patreonPublished = false;
+function projectLink(url, label) {
+  return `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">${esc(label)} ${icon("external")}</a>`;
+}
+function communityLinks() {
+  return `<div class="project-links">
+    ${projectLink(projectHome, tr("在 GitHub 上加星"))}
+    ${projectLink(projectHome + "/issues", tr("提交反馈"))}
+  </div>`;
+}
+function showSupport() {
+  if (!viewer?.supportVisible) return;
+  const platforms = [projectLink("https://afdian.com/a/myradish", tr("爱发电"))];
+  if (patreonPublished) {
+    platforms.push(projectLink("https://www.patreon.com/c/myradish", "Patreon"));
+    if (!languages.locale.startsWith("zh")) platforms.reverse();
+  }
+  const qr = (name, label) =>
+    `<a class="project-code" href="${name}.png" target="_blank" rel="noopener noreferrer">
+      <img src="${name}.png" alt="${esc(label)}" width="192" height="192">
+      <span>${esc(label)} ${icon("external")}</span>
+    </a>`;
+  show(
+    tr("支持 Magpie Console"),
+    `<div class="project-info">
+      <p>${esc(tr("感谢你使用 Magpie Console。你的赞助将帮助 myradish 持续维护项目、修复问题和完善文档。"))}</p>
+      <div class="project-platforms">${platforms.join("")}</div>
+      <p>${esc(tr("点击收款码可查看大图。请在付款前核对收款人。赞助完全自愿，不影响任何功能。"))}</p>
+      <div class="project-codes">
+        ${qr("wxpay", tr("微信支付"))}
+        ${qr("alipay", tr("支付宝"))}
+      </div>
+      ${communityLinks()}
+    </div>`,
+  );
+}
+function showAbout() {
+  const admin = viewer.role === "admin";
+  const row = (title, value) =>
+    `<div><dt>${esc(title)}</dt><dd>${value}</dd></div>`;
+  show(
+    tr("关于项目"),
+    `<div class="project-info">
+      <dl>
+        ${row("Magpie Console", "v" + esc(viewer.version))}
+        ${row(tr("维护者"), projectLink("https://github.com/myradish", "myradish"))}
+        ${row(tr("开源协议"), projectLink(projectHome + "/blob/main/LICENSE", "MIT"))}
+        ${row(tr("上游项目"), projectLink("https://github.com/yetone/magpie", "Magpie"))}
+        ${row(tr("项目主页"), projectLink(projectHome, "GitHub"))}
+        ${row(tr("更新记录"), projectLink(projectHome + "/blob/main/CHANGELOG.md", "CHANGELOG"))}
+      </dl>
+      <div class="project-links">
+        ${projectLink(projectHome + "/issues", tr("提交反馈"))}
+        ${viewer.supportVisible ? button("support", tr("支持项目")) : ""}
+      </div>
+      ${admin ? `<label class="check"><input type="checkbox" name="visible" ${viewer.supportVisible ? "checked" : ""}>${esc(tr("向本控制台的所有用户显示赞助入口"))}</label>` : ""}
+    </div>`,
+    admin ? (form) => call("support-visibility", { visible: form.visible === "on" }, "local") : null,
+    tr("保存设置"),
+  );
+}
+
 async function action(a, i) {
+  if (a === "support") return showSupport();
+  if (a === "about") return showAbout();
   if (a === "theme") {
     preferredTheme = i;
     try {
@@ -946,6 +1012,9 @@ const getSections = () => [
   [tr("系统"), ["nodes", "fleet", "security", "backups", "audit", "updates"]],
 ];
 const icons = {
+  support: "M12 21 3.5 12.5a5.7 5.7 0 0 1 8-8l.5.5.5-.5a5.7 5.7 0 0 1 8 8Z",
+  about: "M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0M12 11v6m0-10v.2",
+  external: "M7 17 18 6M7 6h11v11",
   live: "M2 12h5l3-8 4 16 3-8h5",
   costs: "M12 2v20M18 6H9a4 4 0 0 0 0 8h6a3 3 0 0 1 0 6H6",
   pools: "M3 6l9-4 9 4-9 4zM3 12l9 4 9-4M3 18l9 4 9-4",
@@ -980,6 +1049,10 @@ function renderNavigation(admin) {
   if (viewer.role === "group_admin") available.managed = tr("我的账号组");
   if (viewer.id) available.personal = tr("我的用量");
   available.security = tr("登录安全");
+  const projectItems = [
+    ...(viewer.supportVisible ? [["support", tr("支持项目")]] : []),
+    ["about", tr("关于项目")],
+  ];
   $("nav").innerHTML = getSections()
     .map(([title, ids]) => {
       const items = ids
@@ -993,7 +1066,10 @@ function renderNavigation(admin) {
         ? `<section aria-label="${esc(title)}"><small>${title}</small>${items}</section>`
         : "";
     })
-    .join("");
+    .join("") + '<section class="project-nav">' +
+    projectItems.map(([id, label]) =>
+      `<button data-action="${id}" aria-haspopup="dialog">${icon(id)}${esc(label)}</button>`
+    ).join("") + "</section>";
 }
 const themeKey = "magpie.console.theme";
 const systemDark = matchMedia("(prefers-color-scheme: dark)");

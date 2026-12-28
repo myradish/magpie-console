@@ -73,6 +73,8 @@ Run `sudo nginx -t && sudo systemctl reload nginx`. Open `https://console.exampl
 
 See the [advanced operations reference in Chinese](operations.zh-CN.md) for manual installs, optional OIDC, signed updates and older migrations.
 
+**Upgrading to v0.14.0.** Check native key groups and account access before upgrading. Upgrade every Console peer before editing shared settings. Older peers do not enforce these checks. Verify the key list and scope errors after restart. No schema migration is needed. If rolling back, keep shared-key edits on hold and restore the previous snapshot as described above.
+
 ## Sponsorship visibility
 
 Version 0.13.0 bundles two public QR images. No migration, extra dependency or outbound server connection is required. Links are visible by default. Administrators can hide them under **About the project**. Include `support-visible.json` in full state backups. Earlier versions ignore this file. Hiding links does not remove images from source or distributed packages.

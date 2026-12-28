@@ -1,6 +1,6 @@
 # 控制台 API 接入指南
 
-适用于 v0.13.0 至 v0.13.2。HTTPS 基础路径为 /magpie-console/，接口与应用一起发布。本文为接入契约。控制台调用的上游协议见 [Magpie 管理接口](https://github.com/yetone/magpie/blob/main/docs/reference.md)。
+适用于 v0.13.0 至 v0.14.0。HTTPS 基础路径为 /magpie-console/，接口与应用一起发布。本文为接入契约。控制台调用的上游协议见 [Magpie 管理接口](https://github.com/yetone/magpie/blob/main/docs/reference.md)。
 
 v0.12.0 在浏览器本地切换界面语言。管理 API 的请求字段、状态码、返回值和错误原文保持不变。告警筛选等操作仍提交原始值。语言包通过浏览器导入，无需向 API 上传文件。文件格式见[语言包指南](language-packs.md)。
 
@@ -185,6 +185,12 @@ curl -fsS -H "Authorization: Bearer $PEER_TOKEN" \
 ```
 
 共享限额按同节点固定归属汇总全部密钥，含已删除密钥在滚动窗口内仍可查的历史，Token 含输入、输出和缓存写入，费用不含未定价调用。设置后立即尝试同步，后台每次检查后等待 15 秒。同步失败、请求在途或服务停机时可能超额。密钥限额由网关按原生固定周期执行。
+
+### v0.14.0 原生密钥保护
+
+- 管理员查询 `keys` 可收到可选字段 `group`，表示 Magpie 原生密钥组，和固定账号组 fixedGroup 无关。非空时，limit-key（包括删除）、models-key、accounts-key、mcp-key、concurrency-key、sessions-key、quotas-key、access-key 和 routing-key 返回 409。reset-limit-key 保留。scope-preview 和 scope-save 对需要改写组内密钥账号范围的请求返回 409。检测到与期望账号范围不一致时后台暂停受影响的密钥，管理员应检查授权错误。
+- limit-key 的 cost 为非负美元金额，正数最小 0.0001，最多四位有效小数。小于最小单位或精度不符返回 400。零或留空表示不限制费用，须另有正数 tokens。此精度要求不影响 user-limit 或 pool-limit。替换现有规则仅支持普通 5h、24h、7d。模型限定、跟随账号窗口及其他高级字段受保护，替换返回 409。独立密钥仍支持按原快照删除或重置。
+- 新建或修改规则时写后重新读取 keys。提交后若回读值不同返回 409，无法回读或规则缺失返回 502，消息中包含“已提交”。刷新确认后再操作，不能自动重发。写前快照冲突仍返回 409。成功返回空对象。多节点以执行操作的目标 Console 版本为准。
 
 ## v0.4.0 个人账户与统计
 

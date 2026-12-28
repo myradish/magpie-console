@@ -79,6 +79,11 @@ def reject(message):
     raise gw.Problem(message, 409)
 
 
+def require_independent(key):
+    if key.get("group"):
+        reject("原生密钥组会联动其他密钥，请在 Magpie 解除密钥分组后重试")
+
+
 def check_models(models, pins, catalog):
     # Magpie can allow another provider if it is explicitly named by a model.
     providers = {pin.split("/",1)[0] for pin in pins}
@@ -171,7 +176,7 @@ class Snapshot:
         data = [change, self.rules, self.base, self.fixed, self.groups, sorted(self.pins),
                 sorted((a["id"], a.get("name", "")) for a in self.catalog["accounts"]),
                 {u:v["name"] for u,v in self.users.items()},
-                {kid:[m.owner_id(self.owners,kid), k.get("name"), k.get("accounts"), k.get("models"), k.get("off")]
+                {kid:[m.owner_id(self.owners,kid), k.get("name"), k.get("accounts"), k.get("models"), k.get("off"), k.get("group")]
                  for kid,k in self.keys.items()}]
         return hashlib.sha256(json.dumps(data,sort_keys=True).encode()).hexdigest()
 
@@ -189,6 +194,10 @@ def pause(key):
 
 
 def write_accounts(kid, refs):
+    # A native key group shares access changes even across Console owners.
+    current = next((k for k in gw.keys() if k["id"] == kid), None)
+    m.check_key(current)
+    require_independent(current)
     gw.api("admin/gateway-keys/accounts-key", {"key":kid,"accounts":refs})
     row = next((k for k in gw.keys() if k["id"] == kid), None)
     if not row or set(row.get("accounts") or []) != set(refs):
@@ -238,8 +247,11 @@ def plan(args, apply):
             s.base.setdefault(kid, current)
             if reset:
                 s.base[kid] = []
+        after = s.base.get(kid, current) or refs
+        if set(current) != set(after):
+            require_independent(k)
         changes.append(dict(id=kid, name=k["name"], userId=uid, before=current,
-                            after=s.base.get(kid,current) or refs, off=bool(k.get("off"))))
+                            after=after, off=bool(k.get("off"))))
     s.validate()
     result = dict(expected=token, changes=changes, previous=before, users=users,
                   pins=sorted(s.resolve(refs)), exclusive=exclusive)
@@ -365,6 +377,8 @@ def prepare_bind(key, uid, issued):
     target = s.effective(key, uid, strict=True)
     if uid not in rules:
         return None
+    if set(target) != set(current):
+        require_independent(key)
     if not issued:
         pause(key)
     if set(target) != set(current):

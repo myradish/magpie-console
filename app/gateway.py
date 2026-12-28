@@ -185,7 +185,7 @@ def usage(args, ids=None, windows=None):
 
 def keys():
     names = ("id name masked off admin readOnly routing models accounts mcp maxConcurrency noQueue "
-             "maxSessions quotas limit moreLimits usedAll spend")
+             "maxSessions quotas limit moreLimits usedAll spend group")
     return [fields(k, names) for k in api("admin/gateway-keys").get("keys") or []]
 
 

@@ -398,6 +398,25 @@ const cycle = (l) =>
     : l.period === "days"
       ? l.days + "D"
       : l.period || tr("总额");
+function simpleLimit(l) {
+  const fields = [
+    "period", "days", "hours", "cost", "tokens", "cacheReads", "since",
+  ];
+  return (
+    Object.keys(l).every((k) => fields.includes(k)) &&
+    ((l.period === "hours" && [5, 24].includes(l.hours)) ||
+      (l.period === "days" && l.days === 7))
+  );
+}
+function limitSummary(l, used) {
+  let detail = "";
+  if (Array.isArray(l.models) && l.models.length)
+    detail += sub(tr("限定模型") + " · " + l.models.join(", "));
+  if (l.accountWindow) detail += sub(tr("订阅窗口") + " · " + l.accountWindow);
+  if (l.usedPct) detail += sub(tr("订阅用量达到此比例后暂停") + " · " + l.usedPct + "%");
+  const summary = l.cost || l.tokens ? progress(cycle(l), l, used) : sub(cycle(l));
+  return summary + detail;
+}
 function keyPage() {
   return (
     title(
@@ -453,7 +472,7 @@ function keyPage() {
                   ? tag(tr("已停用"), "off")
                   : tag(tr("已启用")),
               limits(k)
-                .map((l, j) => progress(cycle(l), l, k.usedAll?.[j]))
+                .map((l, j) => limitSummary(l, k.usedAll?.[j]))
                 .join("") || tr("未设置"),
               k.admin
                 ? tr("受保护")
@@ -723,7 +742,7 @@ async function managementPage(g) {
 }
 const budgetFields = (rule, user) =>
   amount(tr("Token 上限"), "tokens", rule.tokens) +
-  amount(tr("费用上限 · USD"), "cost", rule.cost, "any") +
+  amount(tr("费用上限 · USD"), "cost", rule.cost, user ? "any" : "0.0001") +
   (user
     ? amount(tr("请求次数"), "calls", rule.calls)
     : check(tr("计入缓存读取"), "cacheReads", rule.cacheReads));
@@ -753,6 +772,7 @@ function keyBudget(k, i, j, op) {
       l ? cycle(l).toLowerCase() : "5h",
     ) +
       budgetFields(l || {}, false) +
+      sub(tr("费用以 0.0001 美元为单位。填 0 或留空表示不限制费用。")) +
       `<p>${esc(tr("至少填写一项正数。Magpie 在网关执行，任一限额用尽即限制调用。修改周期可能改变起算时间。"))}</p>`,
     (data) =>
       call("limit-key", { ...args, ...data, cacheReads: !!data.cacheReads }),
@@ -932,23 +952,31 @@ async function managementAction(op, index) {
     const rows = limits(k);
     return show(
       tr("原生限额 · ") + k.name,
-      rows
-        .map(
-          (l, n) =>
-            '<div class="rule">' +
-            progress(cycle(l), l, k.usedAll?.[n]) +
-            "<div>" +
-            sub(tr("下次重置 ") + when(k.usedAll?.[n]?.reset)) +
-            (periods.some(([w]) => cycle(l).toLowerCase() === w)
-              ? act("limit-key", tr("编辑"), i + ":" + n)
-              : "") +
-            act("reset-limit-key", tr("重置用量"), i + ":" + n) +
-            act("remove-limit", tr("删除"), i + ":" + n, "link danger") +
-            "</div></div>",
-        )
-        .join("") +
+      (k.group
+        ? sub(tr("原生密钥组共享限额设置，请在 Magpie 管理") + " · " + k.group)
+        : "") +
+        rows
+          .map((l, n) => {
+            const index = i + ":" + n;
+            const edit = simpleLimit(l)
+              ? act("limit-key", tr("编辑"), index)
+              : sub(tr("高级限额请在 Magpie 编辑"));
+            return (
+              '<div class="rule">' +
+              limitSummary(l, k.usedAll?.[n]) +
+              "<div>" +
+              sub(tr("下次重置 ") + when(k.usedAll?.[n]?.reset)) +
+              (k.group ? "" : edit) +
+              act("reset-limit-key", tr("重置用量"), index) +
+              (k.group
+                ? ""
+                : act("remove-limit", tr("删除"), index, "link danger")) +
+              "</div></div>"
+            );
+          })
+          .join("") +
         `<p>${esc(tr("可同时设置多条规则，最多五条。"))}</p>` +
-        (rows.length < 5
+        (!k.group && rows.length < 5
           ? act(
               "limit-key",
               tr("＋ 新增限额"),
@@ -962,6 +990,11 @@ async function managementAction(op, index) {
     return keyBudget(k, i, Number(j), op);
   if (op === "settings") {
     const allowed = { ...getSettings() };
+    if (k.group)
+      return show(
+        tr("访问控制 · ") + k.name,
+        sub(tr("原生密钥组会联动其他密钥，请在 Magpie 解除密钥分组后重试")),
+      );
     if (k.fixedGroup) delete allowed["accounts-key"];
     return menu(tr("访问控制 · ") + k.name, allowed, i);
   }

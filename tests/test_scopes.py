@@ -77,6 +77,32 @@ class Grants(unittest.TestCase):
         preview=m.dispatch("scope-preview",args)
         return m.dispatch("scope-save",dict(args,expected=preview["expected"]))
 
+    def test_native_key_groups_do_not_propagate_access_across_owners(self):
+        self.keys[0]["group"] = self.keys[2]["group"] = "dev"
+        for op in ("accounts-key", "models-key", "mcp-key", "concurrency-key", "sessions-key", "quotas-key", "access-key"):
+            with self.subTest(op=op), self.assertRaisesRegex(gw.Problem, "原生密钥组"):
+                m.dispatch(op, dict(id="0", values=[A], limit=1, enabled=True))
+        with self.assertRaisesRegex(gw.Problem, "原生密钥组"):
+            operations.advanced("routing-key", dict(id="0", routing="pace"), "v0.1.7913")
+        with self.assertRaisesRegex(gw.Problem, "原生密钥组"):
+            self.save([self.a], ["@dev"])
+        gw.api.assert_not_called()
+
+    def test_native_group_drift_pauses_only_the_affected_key(self):
+        self.save([self.a], ["@dev"])
+        self.keys[0].update(group="dev", accounts=[C])
+        self.keys[2].update(group="dev", accounts=[C])
+        gw.api.reset_mock()
+        m.sync()
+        self.assertTrue(self.keys[0]["off"])
+        self.assertIn("原生密钥组", scopes.errors()["0"])
+        self.assertFalse(self.keys[2].get("off"))
+        self.assertFalse(any(c.args[0].endswith("/accounts-key") for c in gw.api.call_args_list))
+        self.keys[0].pop("group")
+        m.sync()
+        self.assertEqual(self.keys[0]["accounts"], ["@dev"])
+        self.assertNotIn("0", scopes.errors())
+
     def test_lifecycle_and_multi(self):
         self.keys[1]["off"]=True
         self.save([self.a],["@dev","@test",A])

@@ -37,6 +37,12 @@ For a missing key, check the selected node, ownership, group scope and quota sta
 
 [Advanced reference in Chinese](reference.zh-CN.md) · [Language packs](language-packs.md) · [Security](../SECURITY.md)
 
+### Native key limits in v0.14.0
+
+In **Gateway keys → Limits**, use USD 0.0001 increments. A blank or zero cost requires a positive token cap. If a submitted change cannot be verified, refresh and check the selected node before trying again. User and pool quotas keep their existing precision.
+
+Check the models, subscription window and stop percentage shown for advanced limits. Edit these rules in Magpie. For a native **key group**, Magpie shares settings across keys even if they belong to different Console users. Manage the shared settings in Magpie. Resetting an individual usage counter remains available. If account access drifts, the console attempts to pause that key. Check the group and user grants before ungrouping the key in Magpie and retrying synchronization. An account group used for subscriptions is a separate setting.
+
 ## About and sponsorship
 
 After signing in, choose **About the project** at the end of the menu for the local version, maintainer, license, upstream project and issue tracker. On mobile, swipe along the menu. **Support the project** offers Patreon (from v0.13.2), Afdian and personal WeChat Pay and Alipay codes. Select a code to enlarge it and verify the recipient before paying. Sponsorship is optional.

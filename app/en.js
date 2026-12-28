@@ -1,5 +1,14 @@
 // Source phrases are stable lookup keys, including spaces in sentence fragments.
 const englishMessages = Object.freeze({
+  "原生密钥组会联动其他密钥，请在 Magpie 解除密钥分组后重试": "Other keys in this native key group would change too. Ungroup this key in Magpie and try again.",
+  "限定模型": "Limited models",
+  "订阅窗口": "Subscription window",
+  "订阅用量达到此比例后暂停": "Pause at this subscription usage",
+  "费用以 0.0001 美元为单位。填 0 或留空表示不限制费用。": "Use increments of USD 0.0001. Enter 0 or leave blank for no cost cap.",
+  "密钥费用须为非负数，最小正数为 0.0001 美元，最多四位小数": "Use a nonnegative cap with up to four decimal places. The smallest positive cap is USD 0.0001.",
+  "已提交，未能确认密钥限额，请刷新核对后再操作": "Submitted, but the key limit could not be verified. Refresh and check before trying again.",
+  "原生密钥组共享限额设置，请在 Magpie 管理": "Keys in this native key group share limit settings. Manage them in Magpie.",
+  "高级限额请在 Magpie 编辑": "Edit advanced limits in Magpie.",
   "调整赞助入口": "Change sponsorship visibility",
   "只能更改本机的赞助设置": "Sponsorship settings can only be changed locally.",
   "赞助设置无效": "Invalid sponsorship settings.",

@@ -175,6 +175,22 @@ class ManagedKeys(unittest.TestCase):
         self.t.failure(409, "managed-add-key", self.args, self.sid)
         gw.api.assert_not_called()
 
+    def test_native_group_does_not_override_fixed_group_or_revocation(self):
+        self.issue()
+        key = self.g.keys[-1]
+        key.update(group="dev", accounts=[])
+        gw.api.reset_mock()
+        m.sync()
+        self.assertTrue(key["off"])
+        self.assertIn("原生密钥组", scopes.errors()["new"])
+        self.assertEqual(scopes.fixed_groups()["new"], "dev")
+        self.assertFalse(any(c.args[0].endswith("/accounts-key") for c in gw.api.call_args_list))
+        accounts.configure(dict(id=self.g.a, role="disabled"))
+        key.pop("group")
+        m.sync()
+        self.assertTrue(key["off"])
+        self.assertEqual(m.directory()[2]["new"], scopes.REVOKED)
+
     def test_quota_and_revocation(self):
         g = self.g
         m.dispatch("user-limit", dict(id=g.a, window="5h", calls=8))

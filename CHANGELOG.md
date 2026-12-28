@@ -1,5 +1,10 @@
 # 版本说明
 
+## v0.14.0 · 未发布 / Unreleased
+
+- 单 Key 费用上限按 0.0001 美元校验，新增和修改后自动核对网关结果。高级规则显示模型范围和订阅窗口，避免普通编辑覆盖。原生密钥组共享设置交由 Magpie 管理，授权不一致时尝试暂停受影响密钥。多节点请先阅读[升级说明](docs/deployment.zh-CN.md)。
+- Per-key costs use USD 0.0001 increments. The console verifies saved limits and protects model and subscription rules. Manage shared native key settings in Magpie. Review the [upgrade notes](docs/deployment.md) for multi-node installations.
+
 ## v0.13.2 · 未发布 / Unreleased
 
 - 控制台「支持项目」、中英文 README 和 GitHub 赞助菜单新增 Patreon。已有的本机赞助显示设置继续生效。

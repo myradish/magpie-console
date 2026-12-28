@@ -1,6 +1,7 @@
 """Node-local ownership, audit trail and shared rolling budgets."""
 from contextlib import contextmanager
 from pathlib import Path
+from decimal import Decimal, InvalidOperation
 import json
 import math
 import os
@@ -279,6 +280,45 @@ def check_key(k):
         raise gw.Problem("无法修改管理密钥或失效密钥")
 
 
+def key_limits(key):
+    return ([key["limit"]] if key.get("limit") else []) + (key.get("moreLimits") or [])
+
+
+def simple_limit(rule):
+    # Unknown fields can narrow the rule. Never replace them with a whole-key cap.
+    known = {"period", "hours", "days", "cost", "tokens", "cacheReads", "since"}
+    return (rule.keys() <= known and
+            ((rule.get("period") == "hours" and rule.get("hours") in (5, 24))
+             or (rule.get("period") == "days" and rule.get("days") == 7)))
+
+
+def key_cost(value):
+    if value is None or value == "":
+        return 0
+    try:
+        cost = Decimal(str(value))
+        if (cost.is_finite() and 0 <= cost <= 10**15 and
+                cost == cost.quantize(Decimal("0.0001")) and Decimal(str(float(cost))) == cost):
+            return float(cost)
+    except InvalidOperation:
+        pass
+    raise gw.Problem("密钥费用须为非负数，最小正数为 0.0001 美元，最多四位小数")
+
+
+def confirm_limit(kid, index, wanted):
+    message = "已提交，未能确认密钥限额，请刷新核对后再操作"
+    try:
+        key = next(k for k in gw.keys() if k["id"] == kid)
+        actual = key_limits(key)[index]
+        if (simple_limit(actual) and actual["period"] == wanted["period"] and
+                all(actual.get(k, 0) == wanted.get(k, 0)
+                    for k in ("hours", "days", "tokens", "cost", "cacheReads"))):
+            return
+    except (gw.Problem, StopIteration, IndexError, KeyError, TypeError, AttributeError):
+        raise gw.Problem(message, 502) from None
+    raise gw.Problem(message, 409)
+
+
 def key_action(op, args):
     uid = args.get("userId", "")
     users, owners, holds = directory()
@@ -306,6 +346,8 @@ def key_action(op, args):
     owner = owner_id(owners, kid)
     if op == "on-key" and (kid in holds or reason(users.get(owner, {}), totals.get(owner, {}))):
         raise gw.Problem("该密钥处于用户管控中，请调整用户状态或限额")
+    if op in {"models-key", "accounts-key", "mcp-key", "concurrency-key", "sessions-key", "quotas-key", "access-key"}:
+        scopes.require_independent(k)
     if scopes.edit_key(k,owner,op,args):
         return {}
     body = {"key": kid}
@@ -313,15 +355,18 @@ def key_action(op, args):
         body["name"] = gw.label(args["name"])
     if op in ("limit-key", "reset-limit-key"):
         body["index"] = int(args["index"])
-        limits = ([k["limit"]] if k.get("limit") else []) + (k.get("moreLimits") or [])
+        limits = key_limits(k)
         if not 0 <= body["index"] < len(limits) + int(op == "limit-key" and not args.get("remove")):
             raise gw.Problem("限额索引无效")
         if limits != args.get("expected"):
             raise gw.Problem("限额已变更，请刷新后重试", 409)
+        if op == "limit-key" and k.get("group"):
+            raise gw.Problem("原生密钥组共享限额设置，请在 Magpie 管理", 409)
         if op == "limit-key" and not args.get("remove"):
+            if body["index"] < len(limits) and not simple_limit(limits[body["index"]]):
+                raise gw.Problem("高级限额请在 Magpie 编辑", 409)
             window = args["window"]
-            rule = budget(args)
-            rule.pop("calls", None)
+            rule = budget({"tokens": args.get("tokens"), "cost": key_cost(args.get("cost"))})
             if window not in WINDOWS or not rule:
                 raise gw.Problem("请选择周期，至少填写一项正数限额")
             body["limit"] = {**rule, "cacheReads": args.get("cacheReads") is True,
@@ -336,6 +381,8 @@ def key_action(op, args):
         if op == "concurrency-key":
             body["noQueue"] = args.get("noQueue") is True
     result = gw.api("admin/gateway-keys/" + op, body)
+    if op == "limit-key" and "limit" in body:
+        confirm_limit(kid, body["index"], body["limit"])
     if op == "remove-key" and kid in scopes.fixed_groups() and any(row["id"] == kid for row in gw.keys()):
         raise gw.Problem("网关未确认删除，已保留固定组限制，请刷新后核对", 502)
     if op in ("off-key", "remove-key"):

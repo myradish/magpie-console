@@ -67,6 +67,40 @@ class Languages(unittest.TestCase):
             self.assertEqual(key.count("%d"), value.count("%d"), key)
 
     @unittest.skipUnless(shutil.which("node"), "Node.js required for JS validation")
+    def test_native_limit_dialog(self):
+        source = (APP / "en.js").read_text() + "\n" + (APP / "management.js").read_text()
+        harness = r"""
+const assert = require("node:assert/strict")
+const tr = text => englishMessages[text] || text
+const keys = [{name:"K",limit:{period:"hours",hours:5,tokens:9}}]
+const accounts = [], generation = 1, languages = {locale:"en"}
+const fmt = String, meter = () => "", when = () => "-"
+const esc = s => String(s).replaceAll("<", "&lt;")
+const button = (op, label, index) => "[" + op + "/" + index + "]"
+const show = (title, html) => html
+async function checkLimits() {
+  const dialog = () => managementAction("limits","0")
+  assert.match(await dialog(), /\[m-limit-key\/0:0\]/)
+  assert.match(budgetFields({},false), /step="0.0001"/)
+  assert.match(budgetFields({},true), /step="any"/)
+  keys[0].limit.models = ["<test>"]
+  const scoped = await dialog()
+  assert.match(scoped, /Limited models.*&lt;test/)
+  assert.doesNotMatch(scoped, /<test>|\[m-limit-key\/0:0\]/)
+  keys[0].limit = {period:"account",accountWindow:"Weekly",usedPct:80}
+  assert.match(await dialog(), /Weekly.*80%/)
+  keys[0].group = "<native>"
+  const shared = await dialog()
+  assert.match(shared, /&lt;native>/)
+  assert.match(shared, /m-reset-limit-key/)
+  assert.doesNotMatch(shared, /m-remove-limit|m-limit-key|<native>/)
+  assert.doesNotMatch(await managementAction("settings","0"), /m-accounts-key|m-access-key/)
+}
+checkLimits().catch(e => { console.error(e); process.exitCode = 1 })
+"""
+        subprocess.run(["node"], input="const page = {addEventListener(){}}\n" + source + "\n" + harness, text=True, check=True)
+
+    @unittest.skipUnless(shutil.which("node"), "Node.js required for JS validation")
     def test_local_storage_and_validation(self):
         # The live code validates both imported files and previously stored data.
         js = (APP / "en.js").read_text() + "\n" + (APP / "i18n.js").read_text()

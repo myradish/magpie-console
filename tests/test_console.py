@@ -135,6 +135,75 @@ class ConsoleTest(unittest.TestCase):
         self.assertEqual(management.audit({"failed":"1"})["rows"][0]["action"],"login")
         self.assertEqual(management.audit({"to":1})["total"],0)
 
+    def test_native_cost_precision_is_independent_of_shared_limits(self):
+        args = dict(id="k", index=0, expected=[], tokens=9, window="5h")
+        with patch.object(gateway, "keys", return_value=[dict(id="k")]), patch.object(gateway, "api") as api:
+            for cost in ("0.00001", "1e-400", 0.00005, "2.12345", "NaN", -1, True, "inf", "bad"):
+                with self.subTest(cost=cost), self.assertRaises(gateway.Problem) as err:
+                    management.dispatch("limit-key", dict(args, cost=cost))
+                self.assertEqual(err.exception.status, 400)
+            api.assert_not_called()
+        self.assertEqual(management.budget({"cost": 0.00001}), {"cost": 0.00001})
+
+    def test_native_limit_readback_for_append_and_edit(self):
+        old = dict(period="hours", hours=24, tokens=1)
+        for index, window, cost, cycle in (
+            (0, "5h", "0.0001", dict(period="hours", hours=5)),
+            (1, "7d", "1.2500", dict(period="days", days=7)),
+            (1, "24h", "", dict(period="hours", hours=24)),
+        ):
+            args = dict(id="k", index=index, expected=[old], tokens=9,
+                        cost=cost, window=window, cacheReads=True)
+            rule = dict(cycle, tokens=9, cacheReads=True)
+            if cost:
+                rule["cost"] = float(cost)
+            after = dict(rule, since="2026-12-28T00:00:00Z")
+            result = dict(id="k", limit=old, moreLimits=[after]) if index else dict(id="k", limit=after)
+            with self.subTest(window=window), patch.object(gateway, "keys", side_effect=[
+                [dict(id="k", limit=old)], [result]
+            ]), patch.object(gateway, "api", return_value={}) as api:
+                self.assertEqual(management.dispatch("limit-key", args), {})
+                api.assert_called_once_with("admin/gateway-keys/limit-key",
+                                            dict(key="k", index=index, limit=rule))
+
+    def test_native_limit_unconfirmed_writes_are_never_replayed(self):
+        args = dict(id="k", index=0, expected=[], tokens=9, cost=1, window="5h")
+        wanted = dict(period="hours", hours=5, tokens=9, cost=1)
+        changed = [dict(wanted, **diff) for diff in (
+            dict(cost=0), dict(tokens=10), dict(hours=24), dict(cacheReads=True),
+            dict(models=["provider/*"])
+        )]
+        for result in [[], gateway.Problem("offline"), *[[dict(id="k", limit=r)] for r in changed]]:
+            with self.subTest(read=result), patch.object(gateway, "keys", side_effect=[
+                [dict(id="k")], result
+            ]), patch.object(gateway, "api", return_value={}) as api:
+                with self.assertRaisesRegex(gateway.Problem, "已提交") as err:
+                    management.dispatch("limit-key", args)
+                self.assertEqual(err.exception.status, 409 if isinstance(result, list) and result else 502)
+                api.assert_called_once()
+
+    def test_native_scopes_and_key_groups_are_not_overwritten(self):
+        base = dict(period="hours", hours=5, tokens=1)
+        for rule in (dict(base, models=["p/*"]), dict(period="account", accountWindow="Weekly",
+                     usedPct=50), dict(base, futureScope=True)):
+            with patch.object(gateway, "keys", return_value=[dict(id="k", limit=rule)]), \
+                    patch.object(gateway, "api") as api:
+                with self.assertRaisesRegex(gateway.Problem, "高级限额"):
+                    management.key_action("limit-key", dict(id="k", index=0, expected=[rule],
+                                                           window="5h", tokens=2))
+                api.assert_not_called()
+        args = dict(id="k", index=0, expected=[base], window="7d", tokens=3)
+        row = dict(id="k", limit=base, group="native", secret="hidden")
+        with patch.object(gateway, "api", return_value={"keys": [row]}) as api:
+            self.assertEqual(management.key_list()[0]["group"], "native")
+            self.assertNotIn("secret", management.key_list()[0])
+            for edit in ({}, {"index": 1}, {"remove": True}):
+                with self.assertRaisesRegex(gateway.Problem, "原生密钥组"):
+                    management.key_action("limit-key", dict(args, **edit))
+            self.assertTrue(all(len(call.args) == 1 for call in api.call_args_list))
+            management.key_action("reset-limit-key", args)
+            api.assert_called_with("admin/gateway-keys/reset-limit-key", {"key": "k", "index": 0})
+
     def test_key_limits_and_provider_secrets(self):
         with patch.object(gateway, "keys",return_value=[dict(id="k",limit={"tokens":50})]):
             with self.assertRaises(gateway.Problem):

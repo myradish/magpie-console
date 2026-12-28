@@ -4,6 +4,7 @@ import threading
 
 import gateway as gw
 import management as m
+import scopes
 
 group_lock = threading.Lock()
 ROUTES = {"", "rotate", "order", "pace", "drain", "pace-drain", "usage", "fast", "weight", "free"}
@@ -53,6 +54,7 @@ def advanced(op, args, version):
             def read():
                 key = next((k for k in gw.keys() if k["id"] == kid), None)
                 m.check_key(key)
+                scopes.require_independent(key)
                 return key.get("routing") or ""
             def save(value):
                 gw.api("admin/gateway-keys/routing-key", {"key":kid, "routing":value})

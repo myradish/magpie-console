@@ -2,10 +2,10 @@
 
 ## 发布前置事项
 
-- 目标仓库为 [myradish/magpie-console](https://github.com/myradish/magpie-console)，采用 [MIT](../LICENSE)。保留含原地址的版权声明。首次推送前核对仓库所有者与 **Private** 状态，仅推送独立工作树的 main 分支。推送后核对提交 ID、README 图片和文档链接。完成私有检查并由维护者确认公开时间后，再单独处理可见性和版本标签。
+- 目标仓库为 [myradish/magpie-console](https://github.com/myradish/magpie-console)，采用 [MIT](../LICENSE)。保留含原地址的版权声明。仓库已公开。推送前核对仓库所有者、目标分支与提交历史。仅从独立的公开源码副本提交经审核的变更，按 main 分支规则完成 secrets 和 test 检查。推送后核对提交 ID、README 图片和文档链接。发布版本与标签需另外确认。
 - 逐张检查演示截图，禁止使用真实节点数据。图片放在 `docs/screenshots/`，仅允许经人工审查并列入 SHA256SUMS 的 PNG。修改截图后在该目录运行 `sha256sum *.png > SHA256SUMS`，核对清单差异并同步[截图导览](screenshots.md)。应用包不包含截图。
 - 面向使用者的版本摘要见 [CHANGELOG](../CHANGELOG.md)。内部需求、部署操作记录、浏览器原始输出和其他工作资料不纳入发布文件。赞助入口仅在确认收款人和可用链接后添加，避免误导捐赠者。
-- 核对代码和示例的来源，检查所有文档、截图、测试数据和提交作者信息。开通私密漏洞报告并确认可用。确认公开范围和首次发布时间。
+- 核对代码和示例的来源，检查所有文档、截图、测试数据和提交作者信息。开通私密漏洞报告并确认可用。确认公开范围和发布时间。
 - 生产签名私钥、PEER_TOKEN、backup.key、console.env、节点数据库、网关凭据、OIDC 密钥与 Webhook 留在受控环境中。不要将生产签名私钥放入 CI。
 
 ## 生成独立包

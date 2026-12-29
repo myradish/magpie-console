@@ -73,6 +73,10 @@ Run `sudo nginx -t && sudo systemctl reload nginx`. Open `https://console.exampl
 
 See the [advanced operations reference in Chinese](operations.zh-CN.md) for manual installs, optional OIDC, signed updates and older migrations.
 
+**Upgrading to v0.16.0.** Check the clock, free space and bot settings. Avoid delivery and retry windows. Back up the application, configuration, node state and a consistent SQLite snapshot. Upgrade managed nodes first. Startup adds daily_options, daily_reports, daily_attempts and an index. Existing deliveries stay in place subject to retention. No new dependency is needed. Existing bots keep 22:00 Beijing time. New ones default to 22:05. Enabled reports store future cards in plain text locally by default. Retention defaults to 90 days. Protect the database and backups accordingly.
+
+Check health, settings, history and preview. Before rollback pause delivery to cancel retries and check the group. Older versions ignore the new tables and use 22:00. Keep the database for deduplication. If restoring a snapshot, stop the service and restore matching code, state and configuration. Reconcile subsequent changes and deliveries before restarting and enabling the schedule.
+
 **Upgrading to v0.15.0.** Update every console that serves personal sign-ins. Each instance filters its own personal limit responses. Older instances and rollbacks can expose upstream identifiers in advanced limits. Restrict personal access during rollback. Verify the version on each instance and check a sample personal response with synthetic rules. No schema, permission or background network changes are required.
 
 **Upgrading to v0.14.0.** Check native key groups and account access before upgrading. Upgrade every Console peer before editing shared settings. Older peers do not enforce these checks. Verify the key list and scope errors after restart. No schema migration is needed. If rolling back, keep shared-key edits on hold and restore the previous snapshot as described above.

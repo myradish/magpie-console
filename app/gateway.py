@@ -36,9 +36,15 @@ def request(url, token="", data=None, limit=8 << 20, timeout=12):
                 raise Problem("数据量超限，请缩短时间范围", 502)
             return json.loads(raw or b"{}")
     except HTTPError as err:
-        raise Problem(f"上游返回 HTTP {err.code}，请检查权限与参数", 502) from None
-    except (ValueError, OSError):
-        raise Problem("服务连接失败或响应格式异常", 502) from None
+        problem = Problem(f"上游返回 HTTP {err.code}，请检查权限与参数", 502)
+        problem.http_status = err.code
+        err.close()
+        raise problem from None
+    except (ValueError, OSError) as err:
+        # Only keep the exception type. URLs and response bodies can contain credentials.
+        problem = Problem("服务连接失败或响应格式异常", 502)
+        problem.failure = type(getattr(err, "reason", err)).__name__
+        raise problem from None
 
 
 def secure_url(value):

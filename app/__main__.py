@@ -273,6 +273,9 @@ def local(op, args):
         return accounts.configure(args)
     if op == "dashboard":
         return reporting.dashboard(args)
+    if op in ("daily-history", "daily-detail", "daily-resend", "daily-test", "daily-regenerate"):
+        import delivery
+        return delivery.dispatch(op, args)
     if op in ("daily", "save-daily", "preview-daily"):
         return reporting.settings(op, args)
     return management.dispatch(op, args)
@@ -454,6 +457,8 @@ class Handler(BaseHTTPRequestHandler):
             target = str(args.get("action",""))+" · "+str(args.get("name",""))
         if op in ("callback", "cancel", "save-daily","restore","restore-preview","backup"):
             target = ""
+        if op in ("daily-test", "daily-resend", "daily-regenerate"):
+            target = args.get("day", "") if re.fullmatch(r"[0-9-]{10}", str(args.get("day", ""))) else ""
         self.event = dict(op=op, target=str(target), actor=actor, node=str(node),
                           ip=getattr(self,'ip',self.client_address[0]))
 

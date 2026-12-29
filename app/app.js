@@ -600,7 +600,7 @@ async function load() {
   const g = ++generation;
   clearTimeout(pollTimer);
   document.querySelectorAll("nav button").forEach((b) => {
-    const active = b.dataset.i === current;
+    const active = b.dataset.i === systemGroup(current)[0];
     b.classList.toggle("active", active);
     if (active) b.setAttribute("aria-current", "page");
     else b.removeAttribute("aria-current");
@@ -646,6 +646,15 @@ async function load() {
       );
       if (g !== generation) return;
       html = alertPage(events);
+    } else if (current === "dailyHistory") {
+      const settings = await call("daily");
+      if (g !== generation) return;
+      if (settings.options) {
+        html = historyPage(await call("daily-history", { ...query, offset }));
+      } else {
+        current = "daily";
+        html = dailyPage(settings);
+      }
     } else if (current === "daily") {
       html = dailyPage(await call("daily"));
     } else if (current === "overview") {
@@ -666,12 +675,15 @@ async function load() {
       if (v.pending && g === generation) pollTimer = setTimeout(load, 3000);
     }
     if (g !== generation) return;
-    page.innerHTML = html;
+    page.innerHTML = systemTabs() + html;
+    page.querySelectorAll(".system-tabs .active").forEach((tab) => {
+      tab.parentElement.scrollLeft = Math.max(0, tab.offsetLeft - tab.parentElement.clientWidth + tab.offsetWidth + 12);
+    });
     charts();
     $("#sync").textContent = time(Date.now()) + tr(" 已同步");
   } catch (e) {
     if (g !== generation) return;
-    page.innerHTML = empty(e.message) + button("reload", tr("重新连接"));
+    page.innerHTML = systemTabs() + empty(e.message) + button("reload", tr("重新连接"));
     $("#sync").textContent = tr("同步失败");
   }
 }
@@ -1099,8 +1111,7 @@ const getSections = () => [
   ],
   [tr("资源接入"), ["accounts", "providers", "groups", "pools"]],
   [tr("访问管理"), ["users", "keys"]],
-  [tr("通知"), ["alerts", "daily"]],
-  [tr("系统"), ["nodes", "fleet", "security", "backups", "audit", "updates"]],
+  [tr("系统"), ["alerts", "nodes", "security", "audit", "updates"]],
 ];
 const icons = {
   support: "M12 21 3.5 12.5a5.7 5.7 0 0 1 8-8l.5.5.5-.5a5.7 5.7 0 0 1 8 8Z",
@@ -1135,11 +1146,37 @@ const icons = {
 };
 const icon = (key) =>
   `<svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="${icons[key]}"/></svg>`;
+function systemGroup(id) {
+  if (viewer?.role === "admin") {
+    if (["alerts", "daily", "dailyHistory"].includes(id)) return ["alerts", "daily"];
+    if (["nodes", "fleet", "security", "backups"].includes(id))
+      return ["nodes", "fleet", "security", "backups"];
+  }
+  return [id];
+}
+function systemTabs() {
+  const group = systemGroup(current);
+  if (group.length === 1) return "";
+  const labels = getPages();
+  const active = current === "dailyHistory" ? "daily" : current;
+  return horizontalTabs(group.map(id => [id, labels[id]]), active,
+    group[0] === "nodes" ? tr("系统配置") : tr("通知告警"));
+}
+function horizontalTabs(items, active, label) {
+  return '<div class="tabs system-tabs" role="group" aria-label="' + esc(label) + '">' +
+    items.map(([id, name]) => '<button type="button" data-action="go" data-i="' + id +
+      '" aria-pressed="' + (id === active) + '" class="' + (id === active ? "active" : "") +
+      '">' + esc(name) + '</button>').join("") + '</div>';
+}
 function renderNavigation(admin) {
   const available = admin ? { ...getPages() } : {};
   if (viewer.role === "group_admin") available.managed = tr("我的账号组");
   if (viewer.id) available.personal = tr("我的用量");
-  available.security = tr("登录安全");
+  if (admin) {
+    available.alerts = tr("通知告警");
+    available.nodes = tr("系统配置");
+    delete available.security;
+  } else available.security = tr("登录安全");
   const projectItems = [
     ...(viewer.supportVisible ? [["support", tr("支持项目")]] : []),
     ["about", tr("关于项目")],
@@ -1289,7 +1326,7 @@ page.onsubmit = (e) => {
   e.preventDefault();
   if (e.target.id === "dailyForm") return saveDaily(e.target);
   const data = new FormData(e.target);
-  if (current === "alerts" || current === "audit") {
+  if (current === "alerts" || current === "audit" || current === "dailyHistory") {
     const batch = data.get("batchId")?.trim();
     if (batch && !/^[0-9a-f]{16,32}$/.test(batch))
       return toast(tr("批次 ID 应为 16 至 32 位小写十六进制字符"));

@@ -295,6 +295,8 @@ const tr = languages.translate;
 // Only translate known server labels. Keep names, upstream text and audit data intact.
 function localizedStatus(value) {
   if (!value || typeof value !== "string") return value;
+  const delivery = /^(.+) · (HTTP \d{3}|\d{1,9}|DNS|TCP|TLS|TIMEOUT|UNKNOWN|STATS)$/.exec(value);
+  if (delivery) return tr(delivery[1]) + " · " + delivery[2];
   const http = /^上游返回 HTTP (\d+)，请检查权限与参数$/.exec(value);
   if (http)
     return tr("上游返回 HTTP %d，请检查权限与参数").replace("%d", http[1]);

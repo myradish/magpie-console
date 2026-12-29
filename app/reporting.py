@@ -89,6 +89,8 @@ def dashboard(args):
         points = today.get("series") or []
         midnight = (datetime.fromisoformat(points[0]["time"].replace("Z", "+00:00")).timestamp()
                     if points else datetime.now().replace(hour=0, minute=0, second=0, microsecond=0).timestamp())
+        last = c.execute("SELECT day,status FROM deliveries ORDER BY day DESC LIMIT 1").fetchone()
+        warning = dict(last) if last and last["status"] != "已发送" else None
         added = c.execute("SELECT COUNT(*) FROM user_created WHERE at>=?", (midnight,)).fetchone()[0]
     values = by_user(data, users, owners)
     top = sorted(values, key=lambda uid: -values[uid]["tokens"])[:12]
@@ -105,7 +107,7 @@ def dashboard(args):
         for uid in top:
             values[uid].setdefault("trend", []).append(parts[uid])
     models = [gw.fields(r, "id name " + gw.STATS) for r in data["by"].get("model") or []]
-    return dict(today=gw.fields(today, SUMMARY), lifetime=lifetime(),
+    return dict(dailyWarning=warning, today=gw.fields(today, SUMMARY), lifetime=lifetime(),
                 selected=gw.fields(data, SUMMARY), bucket=data.get("bucket"), series=series,
                 models=sorted(models, key=tokens, reverse=True),
                 ranking=[values[uid] for uid in top], active=len(values),
@@ -428,9 +430,11 @@ def settings(op, args):
             name = display_name(args.get("displayName", report_name(c)))
             details = args.get("includeDetails", include_details(c))
         return report(datetime.now(BEIJING), name, details=details)
+    import delivery
     with daily_lock, m.db() as c:
         config = c.execute("SELECT * FROM daily WHERE id=1").fetchone()
         if op == "save-daily":
+            delivery.configure(c, config, args)
             if config and (args.get("remove") is True or args.get("hook","").strip() not in ("", config["hook"])):
                 c.execute("DELETE FROM daily_details")
                 # A new destination needs an independent opt-in for threshold alerts.
@@ -466,7 +470,7 @@ def settings(op, args):
                       (hook, secret, args["enabled"] is True, int(time.time())))
             return {}
         last = c.execute("SELECT * FROM deliveries ORDER BY day DESC LIMIT 1").fetchone()
-        return dict(userTop=5, displayName=report_name(c), includeDetails=include_details(c), configured=bool(config), enabled=bool(config and config["enabled"]),
+        return dict(options=delivery.options(c, config), userTop=5, displayName=report_name(c), includeDetails=include_details(c), configured=bool(config), enabled=bool(config and config["enabled"]),
                     signed=bool(config and config["secret"]), last=dict(last) if last else None)
 
 
@@ -479,39 +483,18 @@ def deliver(config, message):
         signature = base64.b64encode(hmac.digest(key, b"", "sha256")).decode()
         payload.update(timestamp=stamp, sign=signature)
     result = gw.request(config["hook"], data=payload, limit=65536, timeout=10)
-    if not isinstance(result, dict) or result.get("code", result.get("StatusCode")) != 0:
-        raise gw.Problem("飞书未确认接收", 502)
+    code = result.get("code", result.get("StatusCode")) if isinstance(result, dict) else None
+    if type(code) is not int or code != 0:
+        problem = gw.Problem("飞书未确认接收", 502)
+        if type(code) is int and 0 < code < 1000000000:
+            problem.bot_code = code
+        raise problem
 
 
 def run_due(now):
-    now = now.astimezone(BEIJING)
-    if (now.hour, now.minute) != (22, 0):
-        return
-    day = now.date().isoformat()
+    import delivery
     with daily_lock:
-        with m.db() as c:
-            config = c.execute("SELECT * FROM daily WHERE id=1 AND enabled=1").fetchone()
-            if not config:
-                return
-            name = report_name(c)
-            details = include_details(c)
-            # Reserve before the POST. An ambiguous timeout must not cause a duplicate.
-            if not c.execute("INSERT OR IGNORE INTO deliveries VALUES(?,?,?)",
-                             (day, int(now.timestamp()), "发送中或结果未知")).rowcount:
-                return
-        status, code = "已发送", 200
-        try:
-            card = report(now, name, details=details)["card"]
-        except Exception:
-            status, code = "统计失败", 502
-        else:
-            try:
-                deliver(config, card)
-            except Exception:
-                status, code = "发送未确认，请检查飞书群与机器人配置", 502
-        with m.db() as c:
-            c.execute("UPDATE deliveries SET status=? WHERE day=?", (status, day))
-        m.record("daily-delivery", day, code)
+        delivery.tick(now.astimezone(BEIJING))
 
 
 def scheduler():

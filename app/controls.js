@@ -12,6 +12,7 @@ function eventFilters(data) {
       "本期截止",
       "同步",
       "授权",
+      ...(data.dailyEvents ? ["日报投递"] : []),
     ]) +
     pick(
       "active",

@@ -142,7 +142,7 @@ class PortalTest(unittest.TestCase):
         self.api("configure-login", cfg, root)
         sid = self.api("login", self.login)
         self.assertEqual(self.api("me", sid=sid)["role"],"user")
-        for op in ("users","keys","dashboard","configure-login","audit","save-daily","usage","nodes","install",
+        for op in ("users","keys","dashboard","configure-login","audit","save-daily","daily-detail","daily-history","daily-test","daily-resend","daily-regenerate","usage","nodes","install",
                    "scope-view","scope-preview","scope-save","scope-sync","group-usage"):
             self.failure(403, op, dict(id=self.uid, role="admin"),sid)
         self.failure(403,"personal",sid=sid,node="remote")
@@ -367,8 +367,8 @@ class PortalTest(unittest.TestCase):
                 gw,"request",return_value={"code":0}) as send:
             reports.run_due(self.now)
             send.assert_not_called()
-            reports.settings("save-daily",dict(hook=self.hook,secret="secret",enabled=True,includeDetails=True))
-            reports.run_due(self.now.replace(minute=1))
+            reports.settings("save-daily",dict(hook=self.hook,sendAt="22:00",secret="secret",enabled=True,includeDetails=True))
+            reports.run_due(self.now.replace(hour=21, minute=59))
             reports.settings("preview-daily",{})
             send.assert_not_called()
             reports.run_due(self.now)
@@ -391,7 +391,7 @@ class PortalTest(unittest.TestCase):
             self.assertNotIn(self.hook,str(status))
 
     def test_daily_pause_remove_and_failed_stats(self):
-        reports.settings("save-daily", dict(hook=self.hook, secret="mock-secret", enabled=True))
+        reports.settings("save-daily", dict(hook=self.hook,sendAt="22:00", secret="mock-secret", enabled=True))
         reports.settings("save-daily", dict(enabled=False))
         self.assertTrue(reports.settings("daily", {})["signed"])
         with patch.object(reports, "read_period", side_effect=gw.Problem("offline", 502)) as read, \
@@ -412,7 +412,7 @@ class PortalTest(unittest.TestCase):
     def test_rejected_response_and_destination(self):
         with self.assertRaises(gw.Problem):
             reports.settings("save-daily",dict(hook=self.hook.replace("cn/","cn.other/"),enabled=True))
-        reports.settings("save-daily",dict(hook=self.hook,enabled=True))
+        reports.settings("save-daily",dict(hook=self.hook,sendAt="22:00",enabled=True))
         with patch.object(gw,"gateway",return_value=[]), patch.object(
                 reports,"read_period",side_effect=ledger),patch.object(gw,"request",return_value={"code":19001}):
             reports.run_due(self.now)

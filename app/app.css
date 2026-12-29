@@ -1601,3 +1601,24 @@ nav .project-nav button {
 .project-code img { max-width: 100%; height: auto; border-radius: 7px; }
 .project-code span { display: flex; align-items: center; gap: 5px; }
 .project-code:hover { border-color: var(--blue); }
+
+/* System subpages share a horizontal switcher, independent of the side navigation. */
+.tabs.system-tabs {
+  position: relative;
+  width: fit-content;
+  max-width: 100%;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  margin: 0 0 18px;
+  scrollbar-width: thin;
+}
+.system-tabs button { flex: none; min-height: 34px; white-space: nowrap; }
+.daily-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.daily-pair input { width: 100%; min-width: 0; }
+.daily-warning { border-inline-start: 3px solid var(--amber); }
+.report-tools { margin-block: 16px; }
+dialog:has(.report-tools) { width: min(900px, 96vw); }
+@media (max-width: 520px) {
+  .daily-pair { grid-template-columns: 1fr; gap: 0; }
+  .system-tabs button { font-size: 12px; }
+}

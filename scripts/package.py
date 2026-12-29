@@ -127,7 +127,7 @@ def main():
         raise SystemExit("版本无效")
     app = ["app/" + f for f in (
         "VERSION __main__.py accounts.py admin_password.py alerts.py app.css app.js backups.py cards.py "
-        "controls.js en.js i18n.js gateway.py index.html insights.py management.js management.py "
+        "controls.js delivery.py en.js i18n.js gateway.py index.html insights.py management.js management.py "
         "operations.py pools.py portal.js reporting.py scopes.js scopes.py security.py workspace.js"
     ).split()]
     source = FILES + app

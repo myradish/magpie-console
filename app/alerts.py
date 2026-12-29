@@ -35,7 +35,7 @@ def history(c, args):
     if not 1 <= limit <= 100:
         raise gw.Problem("每页可查看 1 至 100 条事件")
     clauses, values = [], []
-    for field, allowed in (("kind", ("用户", "密钥", "订阅", "本期截止", "同步", "授权")),
+    for field, allowed in (("kind", ("用户", "密钥", "订阅", "本期截止", "同步", "授权", "日报投递")),
                            ("active", ("0", "1")),
                            ("sent", ("站内", "已通知", "通知未确认"))):
         value = args.get(field)
@@ -60,7 +60,7 @@ def history(c, args):
     total, raised = c.execute("SELECT count(*),coalesce(sum(active),0) FROM events" + where, values).fetchone()
     rows = c.execute("SELECT * FROM events" + where + " ORDER BY seq DESC LIMIT ? OFFSET ?",
                      [*values, limit, offset])
-    return {"config":config(c), "total":total, "raised":raised, "events":[dict(r) for r in rows]}
+    return {"dailyEvents":True, "config":config(c), "total":total, "raised":raised, "events":[dict(r) for r in rows]}
 
 
 def deadline_event(account, label, days):

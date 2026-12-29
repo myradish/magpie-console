@@ -199,7 +199,7 @@ class FeishuTest(unittest.TestCase):
     def test_cache_hit_rate_in_preview_and_delivery(self):
         data = dict(by={}, input=100, cache_read=5, cache_write=0, cache_hit_rate=0.8729,
                     errors=2, unpriced=1)
-        r.settings("save-daily", dict(enabled=True))
+        r.settings("save-daily", dict(enabled=True, sendAt="22:00"))
         with patch.object(r, "read_period", return_value=data) as read, \
              patch.object(gw, "gateway", return_value=[]), patch.object(r, "deliver") as send:
             for details in (False, True):
@@ -269,3 +269,194 @@ class FeishuTest(unittest.TestCase):
         self.assertIn("另有", result["text"])
         self.assertIn("未知", result["text"])
         self.assertIn("用户用量 Top 5", result["text"])
+
+
+class JournalTest(unittest.TestCase):
+    def setUp(self):
+        import delivery
+        from datetime import timedelta
+        self.delivery = delivery
+        self.delta = timedelta
+        tmp = TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        m.DB = Path(tmp.name) / "management.db"
+        m.initialize()
+        alerts.initialize()
+        self.now = datetime.now(r.BEIJING).replace(hour=22, minute=5, second=0, microsecond=0)
+        self.day = self.now.date().isoformat()
+        self.hook = "https://open.feishu.cn/open-apis/bot/v2/hook/mock-example"
+        self.save(hook=self.hook, secret="sample", includeDetails=True)
+        self.card = cards.card("demo", "blue", [cards.block("mock")])
+        generate = patch.object(r, "report", return_value={"card": self.card})
+        self.generate = generate.start()
+        self.addCleanup(generate.stop)
+        self.raw_request = gw.request
+        post = patch.object(gw, "request", return_value={"code": 0})
+        self.post = post.start()
+        self.addCleanup(post.stop)
+
+    def save(self, **kwargs):
+        return r.settings("save-daily", dict(enabled=True, **kwargs))
+
+    def detail(self):
+        return self.delivery.dispatch("daily-detail", {"day": self.day})
+
+    def send(self, detail, op="daily-resend"):
+        return self.delivery.dispatch(op, dict(day=self.day, attempts=detail["attempts"],
+            revision=detail["revision"], confirm=True))
+
+    def test_scheduled_retry_survives_restart(self):
+        self.post.side_effect = [{"code": 11232, "msg": self.hook}, {"code": 0}]
+        r.run_due(self.now)
+        self.assertFalse(self.detail()["canResend"])
+        self.assertEqual(self.detail()["log"][0]["code"], "11232")
+        self.assertNotIn(self.hook, str(self.detail()))
+        m.initialize()
+        r.run_due(self.now + self.delta(seconds=45))
+        self.post.assert_called_once()
+        r.run_due(self.now + self.delta(minutes=1))
+        self.assertEqual(self.detail()["status"], "已发送")
+        self.assertEqual(self.detail()["attempts"], 2)
+        self.generate.assert_called_once()
+        events = alerts.settings("alerts", {"kind": "日报投递"})["events"]
+        self.assertEqual([a["active"] for a in events], [0, 1])
+        self.assertEqual(self.delivery.dispatch("daily-history", {})["recent"], dict(sent=1, total=1))
+
+    def test_timeout_is_not_retried_and_resend_uses_same_snapshot(self):
+        self.post.side_effect = TimeoutError(self.hook)
+        r.run_due(self.now)
+        r.run_due(self.now + self.delta(minutes=3))
+        self.post.assert_called_once()
+        d = self.detail()
+        self.assertEqual(d["log"][0]["code"], "TIMEOUT")
+        self.assertNotIn(self.hook, str(d))
+        self.assertEqual(d["card"], self.card)
+        self.post.side_effect = None
+        self.send(d)
+        self.assertEqual(self.post.call_args.kwargs["data"]["card"], self.card)
+        self.generate.assert_called_once()
+        with self.assertRaises(gw.Problem):
+            self.send(d)
+        self.assertEqual(self.post.call_count, 2)
+
+    def test_resend_consent_destination_and_stale_revision(self):
+        r.run_due(self.now)
+        d = self.detail()
+        self.save(includeDetails=False)
+        self.assertFalse(self.detail()["canResend"])
+        with self.assertRaises(gw.Problem):
+            self.send(d)
+        self.save(includeDetails=True)
+        self.assertFalse(self.detail()["canResend"])
+        self.save(hook=self.hook+"-new")
+        self.save(hook=self.hook)
+        self.save(includeDetails=True)
+        self.assertFalse(self.detail()["canResend"])
+        with self.assertRaises(gw.Problem):
+            self.send(self.detail())
+        self.post.assert_called_once()
+
+    def test_retry_limits_and_cancellation(self):
+        self.post.side_effect = ConnectionRefusedError()
+        for minute in [0, 1, 4, 14, 25]:
+            r.run_due(self.now + self.delta(minutes=minute))
+        self.assertEqual(self.post.call_count, 4)
+        self.assertEqual(self.detail()["due"], 0)
+        r.run_due(self.now+self.delta(days=1))
+        self.save(includeDetails=False)
+        r.run_due(self.now+self.delta(days=1,minutes=1))
+        self.assertEqual(self.post.call_count, 5)
+
+    def test_legacy_paging_filter_and_retention(self):
+        with m.db() as db:
+            db.executemany("INSERT INTO deliveries VALUES(?,?,?)",
+                [((self.now-self.delta(days=i)).date().isoformat(), 1,
+                  "已发送" if i else "发送未确认，请检查飞书群与机器人配置") for i in range(35)])
+        get = lambda **kw: self.delivery.dispatch("daily-history", kw)
+        self.assertEqual(len(get(offset=25)["rows"]), 10)
+        self.assertEqual(get(status="issue")["total"], 1)
+        self.assertEqual(get(**{"from":self.day, "to":self.day})["total"], 1)
+        self.assertEqual(get()["recent"], dict(total=30,sent=29))
+        self.assertIsNone(self.detail()["card"])
+        self.assertFalse(self.detail()["canResend"])
+        for bad in ({"from":"invalid"}, {"status":"bad"}, {"to":"2024-02-31"}, {"offset":-1}):
+            with self.assertRaises(gw.Problem):
+                get(**bad)
+        self.save(keepDays=7)
+        r.run_due(self.now)
+        self.assertEqual(get()["total"], 7)
+        self.post.assert_not_called()
+
+    def test_options_and_test_message(self):
+        for bad in (dict(sendAt="25:00"),dict(intervals=[]),dict(intervals=[True]),dict(retry=1),
+                    dict(keepDays=0),dict(revision="stale"),dict(archive="false")):
+            with self.assertRaises(gw.Problem):
+                self.save(**bad)
+        opts = r.settings("daily", {})["options"]
+        self.assertEqual(opts["sendAt"], "22:05")
+        with self.assertRaises(gw.Problem):
+            self.delivery.dispatch("daily-test", opts)
+        self.delivery.dispatch("daily-test", dict(opts, confirm=True))
+        self.assertEqual(self.post.call_args.kwargs["data"]["msg_type"], "text")
+        self.assertIsNone(r.settings("daily", {})["last"])
+        self.generate.assert_not_called()
+
+    def test_no_snapshot_and_no_duplicate(self):
+        self.save(archive=False)
+        self.post.return_value={"code":11232}
+        r.run_due(self.now)
+        r.run_due(self.now+self.delta(minutes=2))
+        self.assertFalse(self.detail()["canResend"])
+        self.assertIsNone(self.detail()["card"])
+        self.post.assert_called_once()
+
+    def test_catchup_and_crash_reservation(self):
+        with m.db() as db:
+            db.execute("UPDATE daily SET changed=1")
+        r.run_due(self.now + self.delta(minutes=31))
+        self.post.assert_not_called()
+        self.post.side_effect=SystemExit
+        with self.assertRaises(SystemExit):
+            r.run_due(self.now + self.delta(minutes=10))
+        self.assertEqual(self.detail()["log"][0]["source"], "漏发补查")
+        r.run_due(self.now+self.delta(minutes=11))
+        self.post.assert_called_once()
+        self.assertEqual(self.detail()["due"],0)
+
+    def test_regenerate_failed_statistics(self):
+        self.generate.side_effect = ValueError(self.hook)
+        r.run_due(self.now)
+        self.generate.side_effect = None
+        with patch.object(self.delivery,"datetime") as clock:
+            clock.now.return_value=self.now+self.delta(minutes=31)
+            self.assertFalse(self.detail()["canRegenerate"])
+            clock.now.return_value=self.now+self.delta(minutes=2)
+            self.send(self.detail(), "daily-regenerate")
+        self.post.assert_called_once()
+        self.assertEqual(self.detail()["card"],self.card)
+
+    def test_midnight_cleanup_keeps_catchup_reservation(self):
+        self.save(keepDays=1, sendAt="23:58")
+        with m.db() as db:
+            db.execute("UPDATE daily SET changed=1")
+        due = self.now.replace(hour=23, minute=58)
+        r.run_due(due)
+        r.run_due(due + self.delta(minutes=5))
+        r.run_due(due + self.delta(minutes=6))
+        self.post.assert_called_once()
+        r.run_due(due + self.delta(minutes=40))
+        self.assertEqual(self.delivery.dispatch("daily-history", {})["total"], 0)
+
+    def test_http_and_transport_diagnostics(self):
+        from urllib.error import URLError, HTTPError
+        from socket import gaierror
+        for error, code, retry in ((URLError(gaierror()), "DNS", True),
+                                   (URLError(TimeoutError()), "TIMEOUT", False),
+                                   (HTTPError(self.hook, 429, "busy", {}, None), "HTTP 429", True),
+                                   (HTTPError(self.hook, 503, "down", {}, None), "HTTP 503", False)):
+            with patch.object(gw, "build_opener") as opener, self.assertRaises(gw.Problem) as caught:
+                opener.return_value.open.side_effect = error
+                self.raw_request(self.hook)
+            result = self.delivery.diagnose(caught.exception)
+            self.assertEqual((result[0],result[2]), (code,retry))
+            self.assertNotIn(self.hook, str(result))

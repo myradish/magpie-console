@@ -284,6 +284,10 @@ function overviewPage(d, c) {
       button("go", tr("管理用户"), "users", "") +
         button("go", tr("飞书日报"), "daily", "primary"),
     ) +
+    (d.dailyWarning ? '<div class="row panel pad daily-warning" role="status">' +
+      tag(tr("日报投递异常"), "warn") + '<span>' + esc(d.dailyWarning.day) + " · " +
+      esc(localizedStatus(d.dailyWarning.status)) + '</span>' +
+      button("go", tr("历史日报"), "dailyHistory") + '</div>' : "") +
     `<div class="tiles">${cards}</div><div class="range row">${tabs()}${sub(fmt(v.calls) + tr(" 次调用 · ") + short(count(v)) + tr(" Token · 估算 ") + money(v.cost) + tr(" · 未定价 ") + fmt(v.unpriced) + tr(" 次"))}</div>` +
     `<div class="pair">${panel(tr("用量分布"), views("shares", distribution(d.models, true), distribution(d.ranking, false)), switcher("shares", [tr("模型"), tr("用户 Top 12")]))}${panel(tr("Token 使用趋势"), tokenChart(d), sub(tr("缓存命中率 · 右轴")))}</div>` +
     panel(
@@ -514,12 +518,14 @@ function dailyPage(d) {
   const optionalDetails = typeof d.includeDetails === "boolean";
   const detailed = d.userTop === 5;
   return (
-    title(tr("飞书日报"), button("p-preview", tr("预览日报"), "", "")) +
+    title(tr("飞书日报"), (d.options && d.configured ? button("p-test", tr("测试发送"), d.options.revision, "") : "") +
+      button("p-preview", tr("预览日报"), "", "primary")) +
+    (d.options ? dailyTabs() : "") +
     panel(
       tr("每日用量汇总"),
-      `<div class="daily pad"><div><h2>${esc(tr("22:00 · 北京时间"))}</h2>${detailed ? `<p>${esc(tr("默认展示近 24 小时汇总、平台用量和模型 Top 5。开启明细后，日报增加订阅账号用量与剩余额度，以及按费用排序的用户 Top 5。飞书告警也会显示订阅账号名（可能是完整邮箱）和用户名。"))}</p><p>${esc(tr("可先勾选明细并预览，无需保存。更换机器人时请先关闭明细，保存新地址后再单独开启。"))}</p>` : optionalDetails ? `<p>${esc(tr("旧版节点可选订阅明细和用户榜，请预览确认群内可见范围。"))}</p>` : cardReady ? `<p>${esc(tr("以飞书卡片发送过去 24 小时的用量汇总、当前订阅额度、用户榜和模型 Top 5。"))}</p><p>${esc(tr("榜单按 Token 用量排序。群成员可看到上榜用户名和订阅备注，请先预览再启用。"))}</p>` : `<p>${esc(tr("该节点使用旧版文本日报，可能显示节点原名。升级目标节点后可配置卡片和显示名。"))}</p>`}
- <dl><dt>${esc(tr("机器人"))}</dt><dd>${d.configured ? tr("已配置") : tr("未配置")}</dd><dt>${esc(tr("签名校验"))}</dt><dd>${d.signed ? tr("已设置") : tr("未设置")}</dd><dt>${esc(tr("最近投递"))}</dt><dd>${d.last ? esc(localizedStatus(d.last.status)) + " · " + when(d.last.at * 1000) : tr("暂无投递记录")}</dd></dl></div>
- <form id="dailyForm"><label ${cardReady ? "" : "hidden"}>${esc(tr("日报显示名（可选）"))}<input ${cardReady ? "" : "disabled"} name="displayName" value="${esc(d.displayName)}" maxlength="32" placeholder="${esc(tr("留空隐藏节点名称"))}" autocomplete="off"></label>${field(d.configured ? tr("Webhook 地址 · 留空保留原地址") : tr("飞书群机器人 Webhook 地址"), "hook", "", "password", !d.configured)}
+      `<div class="daily pad"><div><h2>${d.options ? esc(d.options.sendAt + " · " + tr("北京时间")) : esc(tr("22:00 · 北京时间"))}</h2>${detailed ? `<p>${esc(tr("默认展示近 24 小时汇总、平台用量和模型 Top 5。开启明细后，日报增加订阅账号用量与剩余额度，以及按费用排序的用户 Top 5。飞书告警也会显示订阅账号名（可能是完整邮箱）和用户名。"))}</p><p>${esc(tr("可先勾选明细并预览，无需保存。更换机器人时请先关闭明细，保存新地址后再单独开启。"))}</p>` : optionalDetails ? `<p>${esc(tr("旧版节点可选订阅明细和用户榜，请预览确认群内可见范围。"))}</p>` : cardReady ? `<p>${esc(tr("以飞书卡片发送过去 24 小时的用量汇总、当前订阅额度、用户榜和模型 Top 5。"))}</p><p>${esc(tr("榜单按 Token 用量排序。群成员可看到上榜用户名和订阅备注，请先预览再启用。"))}</p>` : `<p>${esc(tr("该节点使用旧版文本日报，可能显示节点原名。升级目标节点后可配置卡片和显示名。"))}</p>`}
+ <dl><dt>${esc(tr("机器人"))}</dt><dd>${d.configured ? tr("已配置") : tr("未配置")}</dd><dt>${esc(tr("签名校验"))}</dt><dd>${d.signed ? tr("已设置") : tr("未设置")}</dd><dt>${esc(tr("最近投递"))}</dt><dd>${d.last ? esc(localizedStatus(d.last.status)) + " · " + dailyTime(d.last.at) : tr("暂无投递记录")}</dd></dl></div>
+ <form id="dailyForm">${d.options ? dailyOptions(d.options) : ""}<label ${cardReady ? "" : "hidden"}>${esc(tr("日报显示名（可选）"))}<input ${cardReady ? "" : "disabled"} name="displayName" value="${esc(d.displayName)}" maxlength="32" placeholder="${esc(tr("留空隐藏节点名称"))}" autocomplete="off"></label>${field(d.configured ? tr("Webhook 地址 · 留空保留原地址") : tr("飞书群机器人 Webhook 地址"), "hook", "", "password", !d.configured)}
  ${field(tr("签名密钥 · 更换地址时需重新填写"), "secret", "", "password", false)}
  ${d.signed ? check(tr("移除原签名密钥"), "clearSecret", false) : ""}${optionalDetails ? check(detailed ? tr("包含账号明细和用户 Top 5") : tr("包含订阅明细和用户榜"), "includeDetails", d.includeDetails) : ""}${check(tr("启用每日自动发送"), "enabled", d.enabled)}
  <div class="actions"><button class="primary">${esc(tr("保存配置"))}</button>${d.configured ? button("p-remove", tr("删除配置"), "", "link danger") : ""}</div></form></div>`,
@@ -644,6 +650,8 @@ async function portalAction(action, index) {
     role.onchange();
     return;
   }
+  if (action === "p-test" || action.startsWith("p-report-"))
+    return reportAction(action, index);
   if (action === "p-preview") {
     const g = generation;
     const d = await call("preview-daily", {
@@ -670,6 +678,11 @@ async function saveDaily(form) {
     await call("save-daily", {
       ...data,
       enabled: !!data.enabled,
+      ...(data.revision ? {
+        archive: !!data.archive, retry: !!data.retry,
+        keepDays: Number(data.keepDays),
+        intervals: data.intervals.split(/[,，]/).map(Number),
+      } : {}),
       clearSecret: !!data.clearSecret,
       includeDetails: form.elements.includeDetails?.checked,
     });
@@ -797,4 +810,91 @@ function managedPage(data) {
       ),
     )
   );
+}
+
+function dailyTabs() {
+  return horizontalTabs([["daily", tr("日报配置")], ["dailyHistory", tr("历史日报")]], current, tr("飞书日报"));
+}
+function dailyOptions(o) {
+  return '<input type="hidden" name="revision" value="' + esc(o.revision) + '">' +
+    '<div class="daily-pair">' + field(tr("发送时间（北京时间）"), "sendAt", o.sendAt, "time") +
+    '<label>' + esc(tr("保留天数")) + '<input required type="number" min="1" max="365" name="keepDays" value="' +
+    esc(o.keepDays) + '"></label></div>' +
+    check(tr("保存日报原文"), "archive", o.archive) +
+    check(tr("明确限流或未连接时自动重试"), "retry", o.retry) +
+    field(tr("重试间隔（分钟，最多 5 次）"), "intervals", o.intervals.join(", ")) +
+    sub(tr("每个间隔为 1 至 60 分钟，用逗号分隔。自动重试需要保存原文。未确认接收时不会自动重发。")) +
+    sub(tr("缩短保留期会清理过期日报及投递记录。修改配置会取消等待中的重试。"));
+}
+function dailyTime(at) {
+  return at ? new Date(at * 1000).toLocaleString(languages.locale, {
+    timeZone: "Asia/Shanghai", hourCycle: "h23",
+  }) : "—";
+}
+function reportStatus(s) {
+  const label = s === "发送未确认，请检查飞书群与机器人配置" ? tr("未确认") : localizedStatus(s);
+  return tag(label, s === "已发送" ? "" : s === "等待重试" ? "warn" : "fail");
+}
+function historyPage(d) {
+  const { total, sent } = d.recent;
+  const filters = '<form class="search pad">' +
+    queryField("from", tr("开始日期"), "date") + queryField("to", tr("结束日期"), "date") +
+    pick("status", [["", tr("全部状态")], ["sent", tr("已发送")], ["issue", tr("未成功")],
+      ["retry", tr("等待重试")], ["stats", tr("统计失败")]], query.status) +
+    submitSearch() + '</form>';
+  return title(tr("飞书日报")) + dailyTabs() +
+    tiles([tr("近 30 天日报"), fmt(total), "", tr("当前节点")],
+      [tr("投递成功"), fmt(sent), "", ""],
+      [tr("未成功"), fmt(total-sent), "", tr("含未确认和重试中")],
+      [tr("投递成功率"), total ? (sent*100/total).toFixed(2) + "%" : "—", "", ""]) +
+    panel(tr("投递记录"), filters + table(
+      [tr("日报日期"), tr("首次执行（北京时间）"), tr("投递状态"), tr("尝试次数"), tr("日报原文"), tr("操作")],
+      d.rows.map(row => [esc(row.day), esc(dailyTime(row.at)),
+        reportStatus(row.status) + (row.due ? sub(tr("下次重试") + " · " + dailyTime(row.due)) : ""),
+        row.attempts ?? "—", row.archived ? button("p-report-view", tr("查看日报"), row.day) : sub(tr("未留存")),
+        button("p-report-log", tr("投递详情"), row.day)])) + pager(d),
+      button("reload", tr("刷新")));
+}
+function reportLog(d) {
+  return '<div class="row">' + reportStatus(d.status) + sub(dailyTime(d.at) + " · " + tr("北京时间")) + '</div>' +
+    (d.log.length ? table([tr("时间"), tr("触发方式"), tr("状态"), tr("耗时"), tr("诊断")],
+      d.log.map(a => [esc(dailyTime(a.at)), esc(localizedStatus(a.source)), reportStatus(a.status),
+        a.elapsed == null ? "—" : fmt(a.elapsed) + " ms",
+        esc(a.code || "—") + sub(localizedStatus(a.reason) || "")])) :
+      hint(tr("旧版仅记录了时间和结果，未保存原文或响应码。"))) +
+    (d.due ? hint(tr("下次重试") + " · " + dailyTime(d.due)) : "") +
+    (d.card || !d.log.length ? "" : hint(tr("此日报没有可用的原文。"))) +
+    (d.card && !d.canResend && !d.due ? hint(tr("机器人或明细授权已变化，禁止补发。")) : "");
+}
+async function reportAction(action, id) {
+  const g = generation, target = node;
+  if (action === "p-test") {
+    return show(tr("测试发送"), hint(tr("向已保存的机器人发送一条不含业务数据的测试消息。")),
+      () => submitOnNode(g, target, "daily-test", { revision: id, confirm: true }), tr("确认发送"));
+  }
+  const d = await call("daily-detail", { day: id }, target);
+  if (g !== generation || target !== node) return;
+  const name = "magpie-" + d.day;
+  if (action === "p-report-json" && d.card)
+    return download(name + ".json", JSON.stringify(d.card, null, 2), "application/json");
+  if (action === "p-report-html" && d.card)
+    return download(name + ".html", '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width">' +
+      '<title>' + esc(name) + '</title><style>body{font:15px/1.6 system-ui;margin:3%;color:#203149}' +
+      'td,th{padding:8px;border:1px solid #ccd6e0;text-align:left}table{border-collapse:collapse}' +
+      '.scroller{overflow:auto}small{display:block;color:#586881}.report-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}</style>' +
+      dailyPreview(d), "text/html;charset=utf-8");
+  const view = action === "p-report-view" && d.card;
+  const tools = '<div class="actions report-tools">' +
+    (view ? button("p-report-log", tr("投递详情"), id) +
+      button("p-report-html", tr("下载 HTML"), id, "") + button("p-report-json", tr("下载 JSON"), id, "") :
+      d.card ? button("p-report-view", tr("查看日报"), id) : "") + '</div>';
+  const canSend = d.canResend || d.canRegenerate;
+  const caution = d.canRegenerate
+    ? tr("将重新统计当前近 24 小时并发送，统计窗口会改变。")
+    : tr("将把原文再次发送到已保存的机器人。请先确认群内未收到，避免重复。");
+  show((view ? tr("历史日报") : tr("投递详情")) + " · " + d.day,
+    (view ? dailyPreview(d) : reportLog(d)) + tools + (canSend ? hint(caution) : ""),
+    canSend ? () => submitOnNode(g, target, d.canResend ? "daily-resend" : "daily-regenerate",
+      { day: id, attempts: d.attempts, revision: d.revision, confirm: true }) : null,
+    d.canResend ? tr("确认补发原文") : tr("重新生成并发送"));
 }

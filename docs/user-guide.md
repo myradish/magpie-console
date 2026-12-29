@@ -43,6 +43,16 @@ In **Gateway keys → Limits**, use USD 0.0001 increments. A blank or zero cost 
 
 Check the models, subscription window and stop percentage shown for advanced limits. Edit these rules in Magpie. For a native **key group**, Magpie shares settings across keys even if they belong to different Console users. Manage the shared settings in Magpie. Resetting an individual usage counter remains available. If account access drifts, the console attempts to pause that key. Check the group and user grants before ungrouping the key in Magpie and retrying synchronization. An account group used for subscriptions is a separate setting.
 
+## Notifications and system settings in v0.16.0
+
+Administrators can switch between Alerts and Feishu reports under **System → Notifications**. **System settings** groups nodes, fleet management, sign-in security and backups. Security stays local to the signed-in console. Other roles still have a separate security entry.
+
+1. Select a node and open **Feishu reports → Report settings**. Existing bots keep 22:00 Beijing time. New ones default to 22:05. Preview sends nothing. Confirming a test sends a short message without usage data to the saved bot.
+2. **Report history** summarizes 30 days. Filter by date or outcome, inspect attempts and download a saved snapshot as HTML or JSON. Protect these files as usage records. Older nodes need an upgrade. Legacy entries have no snapshots.
+3. Retention defaults to 90 days. Reducing it deletes older history. Disabling snapshots prevents automatic retries and resends for new reports. Saving settings cancels pending retries.
+4. Rate limits, DNS failures and refused connections allow retries after 1, 3 and 10 minutes. For an uncertain result check the group before confirming a resend. Changing or deleting the bot invalidates old resends. Revoking details invalidates detailed resends. Pausing the schedule still allows confirmed manual sends.
+5. After a statistics failure, regeneration is available for 30 minutes and covers the 24 hours up to the new attempt. Check the overview and the report delivery filter in Alerts for issues. These events stay in the console.
+
 ## Personal limits and node updates in v0.15.0
 
 In **My usage**, check caps, reset times and subscription stop percentages. A model restriction applies to selected requests. Personal limits omit subscription accounts and model lists. A stop percentage alone has no progress bar. Ask an administrator about unknown periods or missing counters.

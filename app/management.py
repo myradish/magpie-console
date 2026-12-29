@@ -57,6 +57,15 @@ def initialize():
           id INTEGER PRIMARY KEY CHECK(id=1), name TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS daily_details(id INTEGER PRIMARY KEY CHECK(id=1));
         CREATE TABLE IF NOT EXISTS deliveries(day TEXT PRIMARY KEY, at INTEGER, status TEXT);
+        CREATE TABLE IF NOT EXISTS daily_options(
+          id INTEGER PRIMARY KEY CHECK(id=1), body TEXT, revision TEXT);
+        CREATE TABLE IF NOT EXISTS daily_reports(
+          day TEXT PRIMARY KEY, destination TEXT, details INTEGER, card TEXT,
+          due INTEGER DEFAULT 0, retries INTEGER DEFAULT 0);
+        CREATE TABLE IF NOT EXISTS daily_attempts(
+          seq INTEGER PRIMARY KEY, day TEXT, at INTEGER, source TEXT, status TEXT,
+          code TEXT, reason TEXT, elapsed INTEGER);
+        CREATE INDEX IF NOT EXISTS attempts_day ON daily_attempts(day,seq);
         CREATE TABLE IF NOT EXISTS ownership(
           key_id TEXT PRIMARY KEY, user_id TEXT NOT NULL, key_name TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS personal_since(
@@ -83,7 +92,7 @@ def initialize():
                      SELECT key_id,user_id,? FROM ownership""", (time.time_ns(),))
 
 
-READS = scopes.READS | {"alerts", "me", "personal", "dashboard", "daily", "preview-daily", "nodes", "keys", "users", "info", "usage", "history", "subscriptions",
+READS = scopes.READS | {"alerts", "me", "personal", "dashboard", "daily", "daily-history", "daily-detail", "preview-daily", "nodes", "keys", "users", "info", "usage", "history", "subscriptions",
          "concurrency", "latest", "audit", "providers", "groups", "routes", "catalog",
          "check-signin", "subscription-stats"}
 

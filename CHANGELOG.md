@@ -1,5 +1,10 @@
 # 版本说明
 
+## v0.16.0 · 未发布 / Unreleased
+
+- 「系统」新增「通知告警」和「系统配置」两个入口。飞书日报支持按节点查询历史、查看投递诊断、下载与确认补发。保留旧配置 22:00，新配置默认 22:05。存档默认 90 天，升级前请阅读[数据保留和回退说明](docs/deployment.zh-CN.md)。
+- System now groups notifications and settings into tabs. Feishu reports add per-node snapshots, delivery diagnostics, exports and confirmed resends. Existing schedules stay at 22:00 Beijing time. New ones default to 22:05. Review [90-day retention and rollback](docs/deployment.md) before upgrading.
+
 ## v0.15.0 · 未发布 / Unreleased
 
 - 修复「我的用量」接口可能向普通用户和组管理员返回原生限额中的订阅账号、邮箱和模型清单的问题。请更新每台接受个人登录的控制台。管理员可在升级页查看节点适用的修复说明，在轮换前查看临时密钥与实时连接的影响。

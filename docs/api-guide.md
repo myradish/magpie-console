@@ -1,6 +1,6 @@
 # 控制台 API 接入指南
 
-适用于 v0.13.0 至 v0.15.0。HTTPS 基础路径为 /magpie-console/，接口与应用一起发布。本文为接入契约。控制台调用的上游协议见 [Magpie 管理接口](https://github.com/yetone/magpie/blob/main/docs/reference.md)。
+适用于 v0.13.0 至 v0.16.0。HTTPS 基础路径为 /magpie-console/，接口与应用一起发布。本文为接入契约。控制台调用的上游协议见 [Magpie 管理接口](https://github.com/yetone/magpie/blob/main/docs/reference.md)。
 
 v0.12.0 在浏览器本地切换界面语言。管理 API 的请求字段、状态码、返回值和错误原文保持不变。告警筛选等操作仍提交原始值。语言包通过浏览器导入，无需向 API 上传文件。文件格式见[语言包指南](language-packs.md)。
 
@@ -186,6 +186,24 @@ curl -fsS -H "Authorization: Bearer $PEER_TOKEN" \
 
 共享限额按同节点固定归属汇总全部密钥，含已删除密钥在滚动窗口内仍可查的历史，Token 含输入、输出和缓存写入，费用不含未定价调用。设置后立即尝试同步，后台每次检查后等待 15 秒。同步失败、请求在途或服务停机时可能超额。密钥限额由网关按原生固定周期执行。
 
+### v0.16.0 日报历史与投递
+
+沿用 POST /magpie-console/api 的管理员会话、同源校验及节点选择，受信任的 peer 可调用。普通用户和组管理员禁止访问。旧节点没有 daily.options，沿用原配置和预览。所有 day、from、to 为北京时间 YYYY-MM-DD。时间戳按 Unix 秒，elapsed 为毫秒。
+
+|op|args 与返回|
+|---|---|
+|daily / save-daily|daily 增加 options。保存时与 enabled 同层传 sendAt（HH:mm）、keepDays（整数 1 至 365）、archive 和 retry（布尔）、intervals（1 至 5 个 1 至 60 的整数分钟，每项一次重试）及 revision（建议回传，过期 409）。省略选项沿用原值。存量 22:00，新配置 22:05，默认存档及重试开启、90 天、间隔 [1,3,10]。保存取消待重试任务|
+|daily-history|可选 from、to（均含边界）、status（空、sent、issue、retry、stats）、offset（默认 0）。issue 匹配全部未成功。返回 total、recent 的近 30 天 total 和 sent、rows 每页最多 25 项，按日期倒序。每行含 day、at、status、attempts、archived、due。旧记录 attempts 为空|
+|daily-detail|必填 day。返回该行及 card（未保存为 null）、log（at、source、status、code、reason、elapsed）、canResend、canRegenerate、revision。原文可能包含敏感用量，仅供管理员下载。未知日期 404|
+|daily-test|传最新 revision、confirm=true。发送固定测试文本，不占用日报日期|
+|daily-resend / daily-regenerate|传 day、详情的 attempts、revision、confirm=true。按 canResend 补发原文或在统计失败后 30 分钟内按当前时间重新生成并发送。配置、尝试次数、明细授权或目标不匹配时返回 409。人工补发不自动重试|
+
+发送成功返回 status，补发和重新生成还返回 code 和 reason。无效字段 400，未确认或失败 502。不要因 502 或超时直接重放请求，先查详情。仅明确限流、DNS 及连接拒绝可按存档重试。dashboard 新增 dailyWarning（最近异常的 day、status 或 null）。alerts 新增 dailyEvents 标志及「日报投递」类型，通知只在站内记录。历史查询示例使用当前登录节点。
+
+```json
+{"op":"daily-history","node":"local","args":{"status":"issue","offset":0}}
+```
+
 ### v0.15.0 个人限额与节点提示
 
 - `personal` 的 `keys[].limit` 和 `keys[].moreLimits[]` 仅保留有效的 `period`、数值字段 `hours / days / tokens / cost / usedPct` 及布尔字段 `cacheReads`。原生模型限定非空时增加 `modelScoped: true`。不返回原始模型清单、订阅标识、窗口名、月重置对象及其他元数据。读取方应容忍空对象，按主规则再附加规则的原顺序与可用的 `counters` 对齐。缺少周期或计数表示未知。
@@ -214,7 +232,7 @@ curl -fsS -H "Authorization: Bearer $PEER_TOKEN" \
 
 个人用量在网关查询时逐把限制时间范围，然后合并分页。只读可确认的绑定期，存量绑定从升级时算起。共享限额若没有安全可用的计数，used 会省略该周期，不能将缺失解释为零。网关密钥完整值仍只随 add-key 或 rotate-key 的 secret 返回。复制由浏览器在一次性弹窗内完成，不新增读取凭据的接口。
 
-日报按节点和北京时间日期去重，默认关闭。在 22:00 这一分钟尝试发送一次，统计失败或投递未确认不会自动重试。审计动作名为 daily-delivery。下例为浏览器已登录并打开控制台时的同源请求，普通用户可执行。
+日报按节点和北京时间日期去重，默认关闭。v0.16.0 前固定 22:00 且无自动重试。新版规则见本页日报历史一节。审计动作名为 daily-delivery。下例为浏览器已登录并打开控制台时的同源请求，普通用户可执行。
 
 ```js
 const response = await fetch("api", {

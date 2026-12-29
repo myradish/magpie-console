@@ -43,6 +43,14 @@ In **Gateway keys → Limits**, use USD 0.0001 increments. A blank or zero cost 
 
 Check the models, subscription window and stop percentage shown for advanced limits. Edit these rules in Magpie. For a native **key group**, Magpie shares settings across keys even if they belong to different Console users. Manage the shared settings in Magpie. Resetting an individual usage counter remains available. If account access drifts, the console attempts to pause that key. Check the group and user grants before ungrouping the key in Magpie and retrying synchronization. An account group used for subscriptions is a separate setting.
 
+## Personal limits and node updates in v0.15.0
+
+In **My usage**, check caps, reset times and subscription stop percentages. A model restriction applies to selected requests. Personal limits omit subscription accounts and model lists. A stop percentage alone has no progress bar. Ask an administrator about unknown periods or missing counters.
+
+As an administrator, select a node and open **Updates**. Review the listed fixes. Only **Check for updates** queries the official stable release. Verify the reported version against the running gateway. It can come from a saved status or environment setting. Unknown and preview builds get no suggested target. Use deployment tools for externally managed nodes. Checking never installs an update.
+
+Plan client changes before rotating a key. Starting with [Magpie v0.1.7892](https://github.com/yetone/magpie-releases/releases/tag/v0.1.7892), rotation revokes temporary keys issued with the old value and disconnects its live routing and usage streams. Check and revoke temporary keys manually on older or unknown builds. Also review keys from rotations before the fix.
+
 ## About and sponsorship
 
 After signing in, choose **About the project** at the end of the menu for the local version, maintainer, license, upstream project and issue tracker. On mobile, swipe along the menu. **Support the project** offers Patreon (from v0.13.2), Afdian and personal WeChat Pay and Alipay codes. Select a code to enlarge it and verify the recipient before paying. Sponsorship is optional.

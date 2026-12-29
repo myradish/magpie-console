@@ -62,6 +62,17 @@ class GroupAdmin(unittest.TestCase):
         t.api("configure-login", self.cfg, self.root)
         self.sid = t.api("login", t.login)
 
+    def test_personal_limits_do_not_expose_native_identities(self):
+        row = dict(id="a", limit=dict(period="days", days=7, tokens=10),
+                   moreLimits=[dict(period="account", account="private@example.org",
+                                    accountWindow="private", usedPct=80)])
+        with patch.object(gw, "keys", return_value=[row]), patch.object(
+            gw, "ledger", return_value=dict(rows=[], callerKey=[])
+        ):
+            data = self.t.api("personal", sid=self.sid)
+        self.assertNotIn("private", str(data))
+        self.assertEqual(data["keys"][0]["moreLimits"], [dict(period="account", usedPct=80)])
+
     def test_group_admin_cannot_change_support(self):
         self.t.failure(403, "support-visibility", {"visible": False}, self.sid)
 

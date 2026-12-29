@@ -116,6 +116,21 @@ def scoped_windows(period, starts):
             for kid, start in starts.items() if now - max(earliest, start) >= 1000000}
 
 
+def personal_limit(rule):
+    """Expose the holder's caps without upstream identities or free-form metadata."""
+    if not isinstance(rule, dict):
+        return {}
+    safe = {k: v for k, v in gw.fields(rule, "hours days tokens cost usedPct").items()
+            if type(v) in (int, float)}
+    if rule.get("period") in ("hours", "days", "day", "week", "month", "total", "account"):
+        safe["period"] = rule["period"]
+    if isinstance(rule.get("cacheReads"), bool):
+        safe["cacheReads"] = rule["cacheReads"]
+    if rule.get("models"):
+        safe["modelScoped"] = True
+    return safe
+
+
 def personal(person, args):
     uid = person["id"]
     if not uid or set(args) - {"period", "callerKey", "offset", "failed", "model"}:
@@ -127,7 +142,7 @@ def personal(person, args):
         raise gw.Problem("请重新登录", 401)
     owned = [k for k in m.key_list() if k.get("userId") == uid and not k.get("admin")
              and k["id"] != os.getenv("CONTROL_ID")]
-    keys = [gw.fields(k, "id name masked off readOnly limit moreLimits") for k in owned]
+    keys = [gw.fields(k, "id name masked off readOnly") for k in owned]
     names = {}
     def summary(refs, exclusive=False):
         if any(r.startswith("@") for r in refs) and not names:
@@ -135,6 +150,11 @@ def personal(person, args):
         return scope_summary(refs, exclusive, names)
     counter_safe = checked and not error and m.private_counter_safe(uid,0)
     for row, key in zip(keys, owned):
+        # Keep one entry per native rule so usedAll[i] still refers to the same cap.
+        if key.get("limit"):
+            row["limit"] = personal_limit(key["limit"])
+        if key.get("moreLimits"):
+            row["moreLimits"] = [personal_limit(rule) for rule in key["moreLimits"]]
         row["scope"] = summary(key.get("accounts") or [])
         if key.get("fixedGroup"):
             row["scope"] = "固定组 · " + summary(["@" + key["fixedGroup"]])

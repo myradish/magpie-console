@@ -73,6 +73,8 @@ Run `sudo nginx -t && sudo systemctl reload nginx`. Open `https://console.exampl
 
 See the [advanced operations reference in Chinese](operations.zh-CN.md) for manual installs, optional OIDC, signed updates and older migrations.
 
+**Upgrading to v0.15.0.** Update every console that serves personal sign-ins. Each instance filters its own personal limit responses. Older instances and rollbacks can expose upstream identifiers in advanced limits. Restrict personal access during rollback. Verify the version on each instance and check a sample personal response with synthetic rules. No schema, permission or background network changes are required.
+
 **Upgrading to v0.14.0.** Check native key groups and account access before upgrading. Upgrade every Console peer before editing shared settings. Older peers do not enforce these checks. Verify the key list and scope errors after restart. No schema migration is needed. If rolling back, keep shared-key edits on hold and restore the previous snapshot as described above.
 
 ## Sponsorship visibility

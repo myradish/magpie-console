@@ -1,5 +1,10 @@
 # 版本说明
 
+## v0.15.0 · 未发布 / Unreleased
+
+- 修复「我的用量」接口可能向普通用户和组管理员返回原生限额中的订阅账号、邮箱和模型清单的问题。请更新每台接受个人登录的控制台。管理员可在升级页查看节点适用的修复说明，在轮换前查看临时密钥与实时连接的影响。
+- Fixed a privacy issue in **My usage**. Native limits could expose subscription identifiers, email addresses and model lists to users and group administrators. Update every console that accepts personal sign-ins. Administrators can review fixes by node and check the impact of rotation on temporary keys and live streams.
+
 ## v0.14.0 · 未发布 / Unreleased
 
 - 单 Key 费用上限按 0.0001 美元校验，新增和修改后自动核对网关结果。高级规则显示模型范围和订阅窗口，避免普通编辑覆盖。原生密钥组共享设置交由 Magpie 管理，授权不一致时尝试暂停受影响密钥。多节点请先阅读[升级说明](docs/deployment.zh-CN.md)。

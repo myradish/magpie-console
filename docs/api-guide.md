@@ -1,6 +1,6 @@
 # 控制台 API 接入指南
 
-适用于 v0.13.0 至 v0.14.0。HTTPS 基础路径为 /magpie-console/，接口与应用一起发布。本文为接入契约。控制台调用的上游协议见 [Magpie 管理接口](https://github.com/yetone/magpie/blob/main/docs/reference.md)。
+适用于 v0.13.0 至 v0.15.0。HTTPS 基础路径为 /magpie-console/，接口与应用一起发布。本文为接入契约。控制台调用的上游协议见 [Magpie 管理接口](https://github.com/yetone/magpie/blob/main/docs/reference.md)。
 
 v0.12.0 在浏览器本地切换界面语言。管理 API 的请求字段、状态码、返回值和错误原文保持不变。告警筛选等操作仍提交原始值。语言包通过浏览器导入，无需向 API 上传文件。文件格式见[语言包指南](language-packs.md)。
 
@@ -185,6 +185,11 @@ curl -fsS -H "Authorization: Bearer $PEER_TOKEN" \
 ```
 
 共享限额按同节点固定归属汇总全部密钥，含已删除密钥在滚动窗口内仍可查的历史，Token 含输入、输出和缓存写入，费用不含未定价调用。设置后立即尝试同步，后台每次检查后等待 15 秒。同步失败、请求在途或服务停机时可能超额。密钥限额由网关按原生固定周期执行。
+
+### v0.15.0 个人限额与节点提示
+
+- `personal` 的 `keys[].limit` 和 `keys[].moreLimits[]` 仅保留有效的 `period`、数值字段 `hours / days / tokens / cost / usedPct` 及布尔字段 `cacheReads`。原生模型限定非空时增加 `modelScoped: true`。不返回原始模型清单、订阅标识、窗口名、月重置对象及其他元数据。读取方应容忍空对象，按主规则再附加规则的原顺序与可用的 `counters` 对齐。缺少周期或计数表示未知。
+- 管理员 `keys` 仍使用完整规则。升级页复用目标节点 `info.magpie` 与管理员手动发起的 `latest`。轮换对话框先读取 `info`，确认后才向同一节点提交 `rotate-key`。这三个操作的参数、权限和响应格式不变。
 
 ### v0.14.0 原生密钥保护
 

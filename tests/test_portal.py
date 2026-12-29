@@ -181,6 +181,33 @@ class PortalTest(unittest.TestCase):
                 self.assertEqual(self.api("personal",sid=sid)["usage"]["total"],0)
                 self.assertEqual(read.call_count,1)
 
+    def test_personal_limit_fields_are_scoped_and_keep_counter_order(self):
+        accounts.configure(dict(id=self.uid, role="user", password=self.pw))
+        sid = self.api("login", self.login)
+        root = self.api("login", {"name": "madmin", "password": "builtin"})
+        first = dict(period="account", account="vendor/private@example.org", usedPct=85,
+                     accountWindow="private window", models=["private/*"], tokens=120)
+        more = [dict(period="hours", hours=5, cost=2.5, cacheReads=True, note="private"),
+                dict(period="month", monthly={"zone": "private"}), {"period": "private"}]
+        key = dict(id="a", limit=first, moreLimits=more,
+                   usedAll=[dict(tokens=i) for i in range(4)])
+        with patch.object(gw, "keys", return_value=[key]), patch.object(
+            gw, "ledger", return_value=dict(rows=[], callerKey=[])
+        ), patch.object(m, "last_check", 1), patch.object(m, "last_error", ""), patch.object(
+            m, "private_counter_safe", return_value=True
+        ):
+            response = self.api("personal", sid=sid)
+            self.assertNotIn("private", str(response))
+            row, = response["keys"]
+            self.assertEqual(row["limit"], dict(period="account", usedPct=85, tokens=120, modelScoped=True))
+            self.assertEqual(row["moreLimits"], [
+                dict(period="hours", hours=5, cost=2.5, cacheReads=True), dict(period="month"), {}
+            ])
+            self.assertEqual(row["counters"], key["usedAll"])
+            admin, = self.api("keys", sid=root)
+            self.assertEqual(admin["limit"], first)
+            self.assertEqual(admin["moreLimits"], more)
+
     def test_personal_binding_boundary_and_migration(self):
         with m.db() as c:
             c.execute("DROP TABLE personal_since")

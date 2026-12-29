@@ -520,25 +520,76 @@ async function nodePage() {
     )
   );
 }
+// Compare reported stable releases only. A preview or a vendor build is ambiguous.
+function releaseNumber(value) {
+  if (typeof value !== "string") return "";
+  const n = value.trim().replace(/^v/i, "");
+  return /^(0|[1-9]\d{0,4})\.(0|[1-9]\d{0,4})\.(0|[1-9]\d{0,7})$/.test(n)
+    ? n
+    : "";
+}
+function compareRelease(left, right) {
+  const a = releaseNumber(left), b = releaseNumber(right);
+  if (!a || !b) return null;
+  const target = b.split(".");
+  for (const [i, part] of a.split(".").entries()) {
+    const diff = Number(part) - Number(target[i]);
+    if (diff) return Math.sign(diff);
+  }
+  return 0;
+}
+function releaseLink(version) {
+  return projectLink(
+    "https://github.com/yetone/magpie-releases/releases/tag/v" + version,
+    "v" + version,
+  );
+}
+function gatewayNotices(version) {
+  // Only reviewed release notes. Never render upstream HTML or infer affected builds.
+  const fixes = [
+    ["0.1.7940", tr("修复大请求可能导致网关退出的问题。")],
+    ["0.1.7936", tr("限制流式响应的内存占用。")],
+    ["0.1.7933", tr("限制拒绝消息中透露的账号、邮箱和密钥名称。")],
+    ["0.1.7932", tr("隔离供应商和 MCP 响应，防止网页借用网关权限。")],
+    ["0.1.7928", tr("加强 MCP 工具可见范围和禁用设置的保护。")],
+    ["0.1.7892", tr("轮换时撤销旧值签发的临时密钥，并修正小额限额。")],
+  ];
+  const known = releaseNumber(version);
+  const rows = fixes.filter(([v]) => !known || compareRelease(known, v) < 0);
+  const summary = !known
+    ? tr("无法确定节点版本。请核实实际版本后对照以下修复。")
+    : rows.length
+      ? tr("以下修复发布晚于节点上报版本。请核对适用范围和回补情况。")
+      : tr("节点上报版本已达到所列修复版本。请继续检查官方更新。");
+  return `<div class="release-notes project-info">
+    ${tag(tr("安全与稳定性"), rows.length ? "warn" : "off")}
+    <p>${esc(summary)}</p>
+    ${rows.length ? "<ul>" + rows.map(([v, note]) =>
+      `<li>${releaseLink(v)} ${esc(note)}</li>`).join("") + "</ul>" : ""}
+    <small>${esc(tr("精选发布说明，核对至 v0.1.7941。版本比较不能确认修复已生效。"))}</small>
+  </div>`;
+}
 function updates(v) {
+  const reported = v.pending ? tr("未知") : v.magpie || tr("未知");
+  const controls = v.externalUpdates || v.pending ? "" :
+    button("upgrade", tr("升级网关"), "", "primary") +
+    (v.previousMagpie ? button("rollback", tr("回退网关"), "magpie") : "");
+  const magpie = `<div class="pad">
+    <h2>Magpie · ${esc(reported)}</h2>
+    <p>${esc(v.externalUpdates
+      ? tr("请使用部署工具升级网关及控制台镜像。当前节点未启用在线升级服务。")
+      : tr("从官方镜像仓库拉取指定版本，重建网关容器。"))}</p>
+    <div id="release" role="status" class="project-info"></div>
+    <div class="actions">${button("latest", tr("检查更新"), reported, "")}${controls}</div>
+    ${gatewayNotices(reported)}
+  </div>`;
   if (v.externalUpdates)
-    return (
-      title(tr("版本升级")) +
-      panel(
-        tr("外部部署 · v") + esc(v.version),
-        hint(
-          tr(
-            "请使用部署工具升级网关及控制台镜像。当前节点未启用在线升级服务。",
-          ),
-        ),
-      )
-    );
-  const magpie = `<div class="pad"><h2>Magpie · ${esc(v.magpie)}</h2><p id="release" role="status">${esc(tr("从官方镜像仓库拉取指定版本，重建网关容器。"))}</p><div class="actions">${button("latest", tr("检查更新"), v.magpie, "")}${button("upgrade", tr("升级网关"), "", "primary")}${v.previousMagpie ? button("rollback", tr("回退网关"), "magpie") : ""}</div></div>`;
-  const self = `<div class="pad"><h2>Magpie Console · ${esc(v.version)}</h2><p>${esc(tr("填写签名更新包的 HTTPS 地址，或上传 update.json。"))}</p><div class="actions">${button("install", tr("更新控制台"), "", "primary")}${v.previousConsole ? button("rollback", tr("回退控制台"), "console") : ""}</div></div>`;
+    return title(tr("版本升级")) + panel(tr("外部部署 · v") + esc(v.version), magpie);
+  const self = v.pending ? "" : `<div class="pad"><h2>Magpie Console · ${esc(v.version)}</h2><p>${esc(tr("填写签名更新包的 HTTPS 地址，或上传 update.json。"))}</p><div class="actions">${button("install", tr("更新控制台"), "", "primary")}${v.previousConsole ? button("rollback", tr("回退控制台"), "console") : ""}</div></div>`;
   return (
     title(tr("版本升级")) +
     panel("", magpie) +
-    panel("", self) +
+    (self ? panel("", self) : "") +
     panel(
       tr("任务状态"),
       `<div class="pad">${v.pending ? tr("正在处理，请稍候") : esc(localizedStatus(v.message) || tr("暂无记录"))} <small>${when(v.updated * 1000)}</small></div>`,
@@ -818,6 +869,69 @@ function showAbout() {
   );
 }
 
+async function checkGatewayRelease(reported) {
+  const g = generation, target = node;
+  let latest = "";
+  try {
+    const result = await call("latest", {}, target);
+    latest = releaseNumber(result?.version);
+  } catch {
+    // Keep manual controls and the reviewed notes available offline.
+  }
+  if (g !== generation || target !== node) return;
+  const state = $("#release");
+  const upgrade = page.querySelector('[data-action="upgrade"]');
+  const diff = compareRelease(reported, latest);
+  const message = !latest
+    ? tr("无法确认官方稳定版，请稍后重试。")
+    : diff === null
+      ? tr("请核实节点版本后再选择升级目标。")
+      : diff > 0
+        ? tr("节点版本高于官方稳定版，未推荐降级。")
+        : diff === 0 ? tr("已是最新版本") : tr("有新版本可用");
+  state.innerHTML = (latest
+    ? esc(tr("官方发布版本 · ")) + releaseLink(latest) + " · "
+    : "") + esc(message);
+  if (!upgrade) return;
+  upgrade.dataset.i = diff === -1 ? latest : "";
+  upgrade.disabled = diff === 0 || diff === 1;
+  upgrade.className = upgrade.disabled ? "up-to-date" : "primary";
+  upgrade.textContent = diff === 0 ? tr("已是最新版本") : tr("升级网关");
+}
+function submitOnNode(g, target, op, args) {
+  if (g !== generation || node !== target)
+    throw Error(tr("节点或页面已变化，请重新确认。"));
+  return call(op, args, target);
+}
+async function confirmRotation(key) {
+  const g = generation, target = node, id = key.id;
+  let version = "";
+  try {
+    const info = await call("info", {}, target);
+    if (!info.pending) version = releaseNumber(info.magpie);
+  } catch {
+    // An older peer may be unable to report a version.
+  }
+  if (g !== generation || node !== target || modal.open) return;
+  const diff = compareRelease(version, "0.1.7892");
+  const note = diff === null
+    ? tr("无法确认网关版本。请手动核对临时密钥和路由、用量实时连接。")
+    : diff < 0
+      ? tr("此版本轮换后，旧值签发的临时密钥可能有效至到期。请手动核对并撤销，检查路由、用量实时连接。")
+      : tr("按此版本的规则，旧值签发的临时密钥将失效，路由和用量实时连接将断开。升级前已轮换的历史密钥仍需手动核查。");
+  show(
+    tr("轮换网关密钥"),
+    nameCell(key.name, key.masked) +
+      `<p>${esc(tr("已有密钥无法再次读取。轮换后可复制新密钥，旧密钥会立即失效，所有使用它的客户端都需要更新。"))}</p>
+       <div class="release-notes project-info">
+         ${tag("Magpie · " + (version || tr("未知")), "warn")}
+         <p>${esc(note)}</p>${releaseLink("0.1.7892")}
+       </div>`,
+    () => submitOnNode(g, target, "rotate-key", { id }),
+    tr("确认轮换"),
+  );
+}
+
 async function action(a, i) {
   if (a === "support") return showSupport();
   if (a === "about") return showAbout();
@@ -914,16 +1028,8 @@ async function action(a, i) {
     show(tr("修改名称"), field(tr("名称"), "name", keys[i]?.name), (data) =>
       call(a, { ...data, id: keys[i]?.id }),
     );
-  else if (a === "rotate-key") {
-    const key = keys[i];
-    show(
-      tr("轮换网关密钥"),
-      nameCell(key.name, key.masked) +
-        `<p>${esc(tr("已有密钥无法再次读取。轮换后可复制新密钥，旧密钥会立即失效，所有使用它的客户端都需要更新。"))}</p>`,
-      () => call(a, { id: key.id }),
-      tr("确认轮换"),
-    );
-  } else if (a.endsWith("-key"))
+  else if (a === "rotate-key") return confirmRotation(keys[i]);
+  else if (a.endsWith("-key"))
     show(
       {
         "on-key": tr("启用"),
@@ -955,32 +1061,17 @@ async function action(a, i) {
         ` ${esc(tr("的连接配置。"))}</p>`,
       () => call(a, { id: nodes[i].id }),
     );
-  else if (a === "latest") {
-    const g = generation,
-      v = await call(a);
-    if (g !== generation) return;
-    const latest = String(v.version ?? "")
-      .trim()
-      .replace(/^v/i, "");
-    if (!/^\d+\.\d+\.\d+$/.test(latest))
-      throw Error(tr("无法识别官方发布版本"));
-    const currentVersion = i.trim().replace(/^v/i, "");
-    const upToDate = currentVersion === latest;
-    const upgrade = page.querySelector('[data-action="upgrade"]');
-    upgrade.dataset.i = latest;
-    upgrade.disabled = upToDate;
-    upgrade.className = upToDate ? "up-to-date" : "primary";
-    upgrade.textContent = upToDate ? tr("已是最新版本") : tr("升级网关");
-    $("#release").textContent = tr("官方发布版本 · ") + latest;
-  } else if (a === "upgrade")
+  else if (a === "latest") return checkGatewayRelease(i);
+  else if (a === "upgrade") {
+    const g = generation, target = node;
     show(
       tr("升级 Magpie"),
       `<p>${esc(tr("升级期间网关会短暂中断，请避开正在执行的请求。"))}</p>` +
         field(tr("官方版本号"), "version", i),
-      (data) => call(a, data),
+      (data) => submitOnNode(g, target, a, data),
       tr("开始升级"),
     );
-  else if (a === "install")
+  } else if (a === "install")
     show(
       tr("更新控制台"),
       field(tr("签名更新包 HTTPS 地址"), "url", "", "url", false) +

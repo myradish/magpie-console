@@ -67,6 +67,106 @@ class Languages(unittest.TestCase):
             self.assertEqual(key.count("%d"), value.count("%d"), key)
 
     @unittest.skipUnless(shutil.which("node"), "Node.js required for JS validation")
+    def test_node_notices_and_personal_limits(self):
+        def section(file, start, end):
+            source = (APP / file).read_text()
+            offset = source.index(start)
+            return source[offset:source.index(end, offset)]
+
+        js = "\n".join([
+            (APP / "en.js").read_text(),
+            section("app.js", "const esc =", "const fmt ="),
+            section("app.js", "const tag =", "const empty ="),
+            section("app.js", "function projectLink(", "function communityLinks("),
+            section("app.js", "function releaseNumber(", "async function load("),
+            section("app.js", "async function checkGatewayRelease(", "async function action("),
+            section("management.js", "const sub =", "const act ="),
+            section("management.js", "const limits =", "function simpleLimit("),
+            section("portal.js", "function personalLimit(", "function personalPage("),
+        ])
+        harness = r"""
+const assert = require("node:assert/strict")
+const tr = s => englishMessages[s] || s, icon = () => "", when = String
+const title = String, panel = (t, s) => t + s, localizedStatus = String
+const progress = (title, l, used) => title + "/" + used.tokens
+const state = {}, $ = () => state, modal = {open:false}, calls = []
+let node = "a", generation = 1, dialog, result, upgrade = {dataset:{}}
+const page = {querySelector: () => upgrade}
+function show(t, html, submit) { dialog = {html, submit} }
+async function call(op, args, target) {
+  calls.push([op, args, target])
+  if (!result) throw Error("offline")
+  return result
+}
+async function check() {
+  assert.equal(compareRelease("v0.1.999", "0.1.1000"), -1)
+  assert.equal(compareRelease("1.0.0", "0.99.9999"), 1)
+  for (const bad of ["", "1", null, "v0.1.7941-rc", "1.2.3/<bad>", "01.2.3"])
+    assert.equal(compareRelease(bad, "1.2.3"), null)
+  const external = updates({externalUpdates:true, magpie:"v0.1.7932", previousMagpie:"old"})
+  assert.match(external, /data-action="latest"/)
+  assert.match(external, /github.com\/yetone\/magpie-releases\/releases\/tag\/v0.1.7933/)
+  assert.doesNotMatch(external, /data-action="(upgrade|install|rollback)"|tag\/v0.1.7932/)
+  assert.doesNotMatch(updates({pending:true}), /data-action="(upgrade|install|rollback)"/)
+  assert.doesNotMatch(updates({magpie:"<bad>"}), /<bad>/)
+  result = {version:"v0.1.7941"}
+  for (const [current, disabled, target] of [
+    ["0.1.7941", true, ""], ["0.1.9000", true, ""],
+    ["unknown", false, ""], ["0.1.7562", false, "0.1.7941"]
+  ]) {
+    await checkGatewayRelease(current)
+    assert.equal(upgrade.disabled, disabled)
+    assert.equal(upgrade.dataset.i, target)
+  }
+  result = null
+  await checkGatewayRelease("0.1.7562")
+  assert.equal(upgrade.dataset.i, "")
+  assert.match(state.innerHTML, /Could not verify/)
+  upgrade = null
+  result = {version:"1.2.3/<bad>"}
+  await checkGatewayRelease("0.1.7562")
+  assert.doesNotMatch(state.innerHTML, /bad|href/)
+  state.innerHTML = "other node"
+  const key = {id:"k", name:"<key>", masked:"***", secret:"private"}
+  result = {magpie:"0.1.7941", version:"0.1.7941"}
+  const stale = [checkGatewayRelease("0.1.7562"), confirmRotation(key)]
+  node = "b"
+  await Promise.all(stale)
+  assert.equal(state.innerHTML, "other node")
+  assert.equal(dialog, undefined)
+  for (const [info, pattern] of [
+    [{magpie:"0.1.7891"}, /may stay valid/], [null, /Unknown/i],
+    [{magpie:"0.1.7941",pending:true}, /Unknown/i],
+    [{magpie:"v0.1.7892"}, /revokes temporary keys/]
+  ]) {
+    result = info
+    await confirmRotation(key)
+    assert.match(dialog.html, pattern)
+    assert.doesNotMatch(dialog.html, /private|<key>/)
+  }
+  node = "c"
+  assert.throws(dialog.submit)
+  node = "b"
+  generation++
+  assert.throws(dialog.submit)
+  assert.ok(calls.every(([op]) => ["info","latest"].includes(op)))
+  await confirmRotation(key)
+  key.id = "changed"
+  await dialog.submit()
+  assert.deepEqual(calls.pop(), ["rotate-key", {id:"k"}, "b"])
+  const rules = limits({limit:{period:"account",usedPct:85,modelScoped:true},
+    moreLimits:[{}, {period:"hours",hours:5,tokens:20}]})
+  const rows = rules.map((l,i) => personalKeyLimit(l,{tokens:i}))
+  assert.match(rows[0], /Subscription window.*selected models.*85%/)
+  assert.doesNotMatch(rows[0], /\/0|0%/)
+  assert.match(rows[1], /Unknown period/)
+  assert.equal(rows[2], "5H/2")
+}
+check().catch(e => { console.error(e); process.exitCode = 1 })
+"""
+        subprocess.run(["node"], input=js + "\n" + harness, text=True, check=True)
+
+    @unittest.skipUnless(shutil.which("node"), "Node.js required for JS validation")
     def test_native_limit_dialog(self):
         source = (APP / "en.js").read_text() + "\n" + (APP / "management.js").read_text()
         harness = r"""

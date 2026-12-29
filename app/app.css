@@ -1538,6 +1538,24 @@ nav .project-nav button {
     border-top: 1px solid var(--edge);
   }
 }
+#release:not(:empty) { margin: 12px 0; }
+.release-notes {
+  margin: 16px 0 0;
+  padding: 14px 16px;
+  background: var(--subtle);
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+}
+.release-notes ul { list-style: none; padding: 0; margin: 8px 0 12px; }
+.release-notes li {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: baseline;
+  gap: 12px;
+  padding: 6px 0;
+  line-height: 1.5;
+}
+.release-notes a, #release a { color: var(--blue); font-weight: 600; }
 .project-info { overflow-wrap: anywhere; }
 .project-info a {
   display: inline-flex;

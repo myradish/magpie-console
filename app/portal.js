@@ -322,6 +322,19 @@ function personalLimit(title, rule, used) {
     "</div>"
   );
 }
+function personalKeyLimit(l, counter) {
+  const title = l.period === "account"
+    ? tr("订阅窗口")
+    : l.period ? cycle(l) : tr("未知周期");
+  let html = l.cost || l.tokens
+    ? personalLimit(title, l, counter)
+    : "<b>" + esc(title) + "</b>";
+  if (l.modelScoped || l.models?.length) html += sub(tr("仅适用于部分模型"));
+  if (l.usedPct)
+    html += sub(tr("订阅用量达到此比例后暂停") + " · " + l.usedPct + "%");
+  if (counter?.reset) html += sub(tr("重置 ") + when(counter.reset));
+  return html;
+}
 function personalPage(data) {
   const { profile: u, usage: d } = data;
   keys = data.keys;
@@ -357,13 +370,7 @@ function personalPage(data) {
         short(count(stat)),
         money(stat.cost || 0),
         limits(k)
-          .map(
-            (l, i) =>
-              personalLimit(cycle(l), l, k.counters?.[i]) +
-              (k.counters?.[i]?.reset
-                ? sub(tr("重置 ") + when(k.counters[i].reset))
-                : ""),
-          )
+          .map((l, i) => personalKeyLimit(l, k.counters?.[i]))
           .join("") || tr("未设置"),
       ];
     }),

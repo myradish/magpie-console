@@ -6,7 +6,7 @@ English · [简体中文](deployment.zh-CN.md) · [User guide](user-guide.md) ·
 
 Have a running Magpie gateway, **a dedicated management key and its ID**, and Python 3.10+ on the host. Get both values from Magpie's gateway key management screen or CLI. A client key cannot manage the gateway. Run the installer from a trusted checkout in an interactive terminal.
 
-If you already have the source, skip the download. Private repositories require an authorized GitHub account.
+Cloning selects the current main branch. For a tagged build, use [GitHub Releases](https://github.com/myradish/magpie-console/releases/latest). Check `app/VERSION` before installing. The guides on main may describe features newer than your release.
 
 ```sh
 git clone https://github.com/myradish/magpie-console.git
@@ -53,6 +53,38 @@ include /opt/magpie-console/console.inc;
 
 Run `sudo nginx -t && sudo systemctl reload nginx`. Open `https://console.example.org/magpie-console/` with your domain. The installer leaves certificates, DNS, firewall and proxy configuration to you.
 
+## OIDC setup
+
+This is optional. Start with a working password login, a backup and an HTTPS origin matching the browser address. Keep **madmin** available while testing. Restarting the console ends active sessions.
+
+**Compose.** In the existing project, run `WITH_SSO=1 docker compose up -d --build console`. Keep the build argument for subsequent rebuilds.
+
+**systemd.** Run these commands in a trusted source checkout. The first command needs Python's venv module and pip bootstrap support. If the dedicated environment already exists, check that it has pip and skip its creation. Check the existing service override before editing.
+
+```sh
+sudo /usr/bin/python3 -m venv /opt/magpie-console/venv
+sudo /opt/magpie-console/venv/bin/python -m pip install -r requirements-sso.txt
+sudo /opt/magpie-console/venv/bin/python -I -c 'import jwt, cryptography; print(jwt.__version__, cryptography.__version__)'
+sudo systemctl edit magpie-console.service
+```
+
+For the standard installation, set the following override. Preserve other service settings and adjust paths for custom installations. After saving, run the commands below the override.
+
+```ini
+[Service]
+ExecStart=
+ExecStart=/opt/magpie-console/venv/bin/python -I /opt/magpie-console/console.pyz
+```
+
+```sh
+sudo systemctl daemon-reload
+sudo systemctl restart magpie-console.service
+sudo systemctl is-active magpie-console.service
+curl -fsS http://127.0.0.1:18425/magpie-console/health
+```
+
+Open [Sign-in security](user-guide.md#single-sign-on-in-v0170) on the sign-in node. A dependency warning usually means the running service uses a different interpreter or an older package. Check `systemctl show magpie-console.service -p ExecStart`. Copy the exact callback URL, test discovery, then verify a regular account in another browser session. Keep password sign-in enabled until that succeeds.
+
 ## Troubleshooting and upgrades
 
 | Symptom | Next step |
@@ -65,15 +97,15 @@ Run `sudo nginx -t && sudo systemctl reload nginx`. Open `https://console.exampl
 
 **Change settings** in `console.env` for Compose or `/etc/magpie-console/console.env` for systemd. Apply with `docker compose up -d --force-recreate console` or `sudo systemctl restart magpie-console`. The systemd copy is authoritative. Store the original securely outside the checkout after installation.
 
-**Before upgrades**, stop writes and back up the environment, gateway configuration, application and state together. Preserve the Compose `console-state` volume or systemd's `/var/lib/magpie-console`, including SQLite and `backup.key` if present. Store backups securely. Never use `down -v` to update.
+**Before upgrades**, stop writes and back up the environment, gateway configuration, application and state together. Preserve the Compose `console-state` volume or systemd's `/var/lib/magpie-console`, including SQLite and any `backup.key` and `oidc.key` files. Store backups securely. Never use `down -v` to update.
 
-- Compose — Use the same project directory and network configuration with reviewed sources, then run `docker compose up -d --build`.
+- Compose — Use the same project directory and network configuration with reviewed sources, then run `docker compose up -d --build`. For OIDC, retain the [SSO build argument](#oidc-setup).
 - systemd — Build with `python3 -I build.py`, install with `sudo install -m 0644 dist/console.pyz /opt/magpie-console/console.pyz` and restart the service.
 - Check `curl -fsS http://127.0.0.1:18425/magpie-console/health`, then verify sign-in, access scope and key states. On failure, restrict access and restore the matching snapshot before reopening. Standalone installs disable in-browser updates.
 
 See the [advanced operations reference in Chinese](operations.zh-CN.md) for manual installs, optional OIDC, signed updates and older migrations.
 
-**Upgrading to v0.17.0.** Back up the application, environment and node state. Startup creates oidc_settings, oidc_links and oidc_blocked. Password-only installs need no additional packages. SSO requires PyJWT with crypto support from 2.10.1 to below 3. For Compose run `WITH_SSO=1 docker compose up -d --build` and keep this build argument for later rebuilds. For systemd install requirements-sso.txt in a dedicated virtual environment, set ExecStart to use its Python interpreter with the existing application, reload systemd and restart the service. Check the dependency message in Sign-in security.
+**Upgrading to v0.17.0.** Back up the application, environment and node state. Startup creates oidc_settings, oidc_links and oidc_blocked. Password-only installs need no additional packages. SSO requires PyJWT with crypto support from 2.10.1 to below 3. Follow the [Compose or systemd setup](#oidc-setup) before enabling SSO.
 
 Web settings take priority after the first save. Register a trusted HTTPS provider with authorization code, PKCE S256 and RS256. List internal provider hosts explicitly in OIDC_PRIVATE_HOSTS, separated by commas. The first client secret creates a service-owned oidc.key with mode 0600 in the state directory. Secure this key separately from the matching database snapshot. Policy exports omit OIDC configuration, bindings and password policy. Old code can restore environment login settings and re-enable blocked passwords. Restrict access during rollback and verify permissions before reopening.
 

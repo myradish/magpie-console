@@ -2,7 +2,14 @@
 
 [返回首页](../README.zh-CN.md) · [使用说明](user-guide.zh-CN.md) · [安装指南](deployment.zh-CN.md)
 
-以下为 v0.12.0 本地浏览器实拍，使用虚构节点、账号和请求数据。点击图片可查看原图。功能入口随角色、网关版本与部署方式变化。
+截图来自本地演示环境，使用虚构的节点、账号和请求数据。点击图片可查看原图。新增两张截图展示管理员的系统菜单。其余截图取自 v0.12.0，旧版侧栏与当前版本有差异。
+
+## 新版系统菜单
+
+| v0.17.0 · 单点登录 | v0.16.0 · 历史日报 |
+| --- | --- |
+| [![OIDC 配置表单与连接检查](screenshots/oidc.png)](screenshots/oidc.png) | [![飞书日报的投递记录和历史快照](screenshots/report-history.png)](screenshots/report-history.png) |
+| 在「系统配置 → 登录安全」[配置 OIDC 和绑定账号](user-guide.zh-CN.md#v0170-单点登录)。 | 在「通知告警 → 飞书日报」[核对投递状态和原文](user-guide.zh-CN.md#v0160-通知与系统设置)。 |
 
 ## 登录与偏好
 

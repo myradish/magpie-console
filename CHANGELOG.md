@@ -1,5 +1,11 @@
 # 版本说明
 
+[当前源码版本](app/VERSION) · [正式版下载 / Published releases](https://github.com/myradish/magpie-console/releases/latest)
+
+从 v0.13.1 升级到当前 main 时，请逐节点备份并核对共享密钥、个人用量隐私和飞书日报存档。使用 OIDC 时还需安装可选依赖并检查回退策略。下方未发布条目按源码版本排列。
+
+Moving from v0.13.1 to main? Back up each node and review shared keys, personal usage privacy and Feishu report retention. For OIDC, install the optional dependencies and review the rollback steps. Unreleased entries below describe source versions.
+
 ## v0.17.0 · 未发布 / Unreleased
 
 - 管理员可在「系统配置 → 登录安全」配置本机 OIDC、检查连接、管理用户绑定和密码登录。默认关闭自动开户，支持已验证邮箱及组织限制。升级前请阅读[依赖与回退说明](docs/deployment.zh-CN.md)。

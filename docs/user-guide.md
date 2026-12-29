@@ -30,8 +30,8 @@ For a lost or legacy built-in password, ask the host operator to [reset madmin](
 | Check a reset | **Subscriptions** shows provider windows. **Use reset** consumes a real allowance and cannot be undone. Resetting a key's counter is a separate action. |
 | Trace a failure | Check **Live monitor**, filter **Request logs**, then look in **Audit log** for access changes. **Cost analysis** shows estimates and exports CSV. |
 | Protect access | Enable two-factor authentication under **Sign-in security**. Keep setup material private. Revoke old sessions. |
-| Connect another node | Install a console on each node. In **Nodes**, add its full HTTPS console URL and peer token. Protect the token like an administrator password. |
-| Send notifications | Configure a trusted robot in **Feishu reports**, preview the report and check recipients before enabling details. Detailed alerts may include full email addresses. **Alerts** has a separate delivery switch. |
+| Connect another node | Install a console on each node. In **System → System settings → Nodes**, add its full HTTPS console URL and peer token. Protect the token like an administrator password. |
+| Send notifications | Configure a trusted robot in **System → Notifications → Feishu reports**, preview the report and check recipients before enabling details. Detailed alerts may include full email addresses. **Alerts** has a separate delivery switch. |
 
 For a missing key, check the selected node, ownership, group scope and quota status. Never paste a key, authorization redirect, session cookie or policy backup into an issue.
 
@@ -45,6 +45,8 @@ Check the models, subscription window and stop percentage shown for advanced lim
 
 ## Single sign-on in v0.17.0
 
+[Set up HTTPS and optional dependencies](deployment.md#oidc-setup) · [View the configuration form](screenshots/oidc.png)
+
 1. Sign in with a local administrator password. Open **System → System settings → Sign-in security → Configure OIDC**. This manages the sign-in node regardless of the node selector. Keep madmin available for emergency access.
 2. Register the exact Redirect URI including its final slash. Enter the issuer, client ID, optional button label and space-separated scopes including openid. Public clients leave the secret blank. Confidential clients use client_secret_basic. A blank field retains an existing secret unless you select Clear.
 3. **Test connection** checks dependencies, HTTPS discovery, certificate trust, issuer, endpoint URLs, advertised capabilities and signing keys. It sends no password or client secret. Save with SSO disabled, then open **User bindings**. Search by name, ID, email or subject. Edit a regular user with sign-in access and enter the exact sub.
@@ -55,6 +57,8 @@ Check the models, subscription window and stop percentage shown for advanced lim
 Web settings override environment settings. Changing issuer or client ID requires confirmation to clear bindings and registered emails. Replace or explicitly clear any previous secret.
 
 ## Notifications and system settings in v0.16.0
+
+[View report history](screenshots/report-history.png)
 
 Administrators can switch between Alerts and Feishu reports under **System → Notifications**. **System settings** groups nodes, fleet management, sign-in security and backups. Security stays local to the signed-in console. Other roles still have a separate security entry.
 

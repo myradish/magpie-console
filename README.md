@@ -1,6 +1,7 @@
 # Magpie Console
 
-[![Version](https://img.shields.io/badge/release-0.13.1-1557B9)](https://github.com/myradish/magpie-console/releases/latest)
+[![Source version](https://img.shields.io/badge/main-0.17.0-1557B9)](app/VERSION)
+[![Latest release](https://img.shields.io/github/v/release/myradish/magpie-console?label=release)](https://github.com/myradish/magpie-console/releases/latest)
 [![Build](https://github.com/myradish/magpie-console/actions/workflows/release.yml/badge.svg?branch=main)](https://github.com/myradish/magpie-console/actions/workflows/release.yml)
 [![Python](https://img.shields.io/badge/python-3.10%2B-3776AB)](https://www.python.org/)
 [![MIT](https://img.shields.io/badge/license-MIT-27805C)](LICENSE)
@@ -20,6 +21,17 @@ Install one console per node. Connect peers over HTTPS from the node you want to
 - **Group administrators** can inspect their assigned groups and issue personal keys locked to a single managed group. **Users** can review their own usage and secure their login.
 - **Limits** apply per node. A user's rolling 5-hour, 24-hour or 7-day limit combines their keys. Shared limits synchronize periodically and may overshoot. Native per-key limits are enforced by Magpie.
 - **Security** includes two-step sign-in, session revocation, network restrictions and optional OIDC. Use the globe icon to switch to English or import a [JSON language pack](docs/language-packs.md).
+
+## What's on main
+
+The current [source](app/VERSION) is **v0.17.0**. For a tagged build, use [GitHub Releases](https://github.com/myradish/magpie-console/releases/latest). See the [changelog](CHANGELOG.md) for changes since the last release.
+
+| Task | Where to start |
+| --- | --- |
+| Set up single sign-on | [System → System settings → Sign-in security](docs/user-guide.md#single-sign-on-in-v0170). Test discovery and signing keys, bind identities and verify access before disabling password sign-in. [View the OIDC form](docs/screenshots/oidc.png). |
+| Find a missing Feishu report | [System → Notifications → Feishu reports → Report history](docs/user-guide.md#notifications-and-system-settings-in-v0160). Inspect delivery attempts and download a saved report. Check the group for an existing copy before resending. [View report history](docs/screenshots/report-history.png). |
+
+Upgrading from a release? Review [backups, retention and rollback](docs/deployment.md#troubleshooting-and-upgrades). SSO needs HTTPS and [optional Python packages](requirements-sso.txt). Password-only installations can skip them.
 
 ## Quick install
 

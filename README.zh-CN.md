@@ -1,6 +1,7 @@
 # Magpie Console
 
-[![Version](https://img.shields.io/badge/release-0.13.1-1557B9)](https://github.com/myradish/magpie-console/releases/latest)
+[![源码版本](https://img.shields.io/badge/main-0.17.0-1557B9)](app/VERSION)
+[![最新正式版](https://img.shields.io/github/v/release/myradish/magpie-console?label=release)](https://github.com/myradish/magpie-console/releases/latest)
 [![Build](https://github.com/myradish/magpie-console/actions/workflows/release.yml/badge.svg?branch=main)](https://github.com/myradish/magpie-console/actions/workflows/release.yml)
 [![Python](https://img.shields.io/badge/python-3.10%2B-3776AB)](https://www.python.org/)
 [![MIT](https://img.shields.io/badge/license-MIT-27805C)](LICENSE)
@@ -12,10 +13,14 @@
 
 ![运行概览，展示调用量、模型分布、Token 趋势和缓存命中率](docs/screenshots/overview.png)
 
+当前 [main 源码](app/VERSION) 为 **v0.17.0**。如需已发布的安装包，请前往 [GitHub Releases](https://github.com/myradish/magpie-console/releases/latest)。从旧版本升级前，先核对[备份、日报保留期和回退说明](docs/deployment.zh-CN.md)。仅使用密码登录时无需安装 OIDC 依赖。
+
 ## 可以用它做什么
 
 | 场景 | 操作 |
 | --- | --- |
+| 如何接入公司的单点登录？ | 打开[系统 → 系统配置 → 登录安全](docs/user-guide.zh-CN.md#v0170-单点登录)，[配置 OIDC](docs/screenshots/oidc.png)、测试连接并绑定用户。验证真实登录后再按需关闭该用户的密码登录。 |
+| 没收到飞书日报怎么办？ | 在[系统 → 通知告警 → 飞书日报 → 历史日报](docs/user-guide.zh-CN.md#v0160-通知与系统设置)查看[投递记录](docs/screenshots/report-history.png)、诊断和已保存的日报。先核对群内消息，再决定是否补发。 |
 | 哪个订阅快用完了？ | 按组查看额度窗口、重置时间、余额和到期日。上游提供可用次数时，管理员可以确认使用重置。 |
 | 怎么让研发团队只用指定订阅？ | 建立账号组，预览并保存用户授权。组管理员可以为自己创建固定到所管组的 Key。 |
 | 一个人用了好几把 Key，如何控制总量？ | 给用户设定 5H、24H 或 7D 滚动限额。同一节点上该用户的 Key 合并计量，还能叠加单 Key 原生限额和资源池配额。 |
@@ -28,7 +33,7 @@
 | **用量分析** | **成本分析** |
 | [![按密钥分析用量](docs/screenshots/usage.png)](docs/screenshots/usage.png) | [![费用趋势与排行](docs/screenshots/costs.png)](docs/screenshots/costs.png) |
 
-截图来自本地演示环境，均使用虚构数据。[浏览全部 26 张截图](docs/screenshots.md)，包括普通用户、英文深色模式与移动端。
+截图来自本地演示环境，均使用虚构数据。[浏览全部 28 张截图](docs/screenshots.md)，包括普通用户、英文深色模式与移动端。
 
 ## 一键安装
 

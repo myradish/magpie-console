@@ -6,7 +6,7 @@
 
 先运行 Magpie，在网关的密钥管理页面或命令行准备一把**专用管理密钥和对应 ID**。普通调用密钥无法管理网关。宿主机需有 Python 3.10+。请在可信源码目录的交互式终端运行安装器。
 
-已有源码可以跳过下载。仓库私有期间需要有访问权限的 GitHub 账号。
+以下命令默认下载 main 分支。如需已发布版本，请从 [GitHub Releases](https://github.com/myradish/magpie-console/releases/latest) 下载。安装前核对 `app/VERSION`，main 文档可能包含正式版尚未提供的功能。
 
 ```sh
 git clone https://github.com/myradish/magpie-console.git
@@ -53,6 +53,38 @@ include /opt/magpie-console/console.inc;
 
 执行 `sudo nginx -t && sudo systemctl reload nginx`，然后用实际域名打开 `https://console.example.org/magpie-console/`。
 
+## OIDC 部署
+
+仅启用单点登录时需要此步骤。先确认密码登录正常，备份配置和状态，核对 HTTPS 站点与 ORIGIN 一致，保留内置管理员 madmin 应急入口。重启控制台后需重新登录。
+
+**Compose** 在原项目目录执行 `WITH_SSO=1 docker compose up -d --build console`。后续重建也要保留此参数。
+
+**systemd** 在可信源码目录执行以下命令。第一条需要系统 Python 提供 venv 和 ensurepip。已有专用虚拟环境时先确认该环境内有 pip，再跳过第一条。编辑前先核对已有的服务覆盖配置。
+
+```sh
+sudo /usr/bin/python3 -m venv /opt/magpie-console/venv
+sudo /opt/magpie-console/venv/bin/python -m pip install -r requirements-sso.txt
+sudo /opt/magpie-console/venv/bin/python -I -c 'import jwt, cryptography; print(jwt.__version__, cryptography.__version__)'
+sudo systemctl edit magpie-console.service
+```
+
+标准安装使用以下服务覆盖配置。保留其他服务设置，自定义安装请核对路径。保存退出后执行下方命令。
+
+```ini
+[Service]
+ExecStart=
+ExecStart=/opt/magpie-console/venv/bin/python -I /opt/magpie-console/console.pyz
+```
+
+```sh
+sudo systemctl daemon-reload
+sudo systemctl restart magpie-console.service
+sudo systemctl is-active magpie-console.service
+curl -fsS http://127.0.0.1:18425/magpie-console/health
+```
+
+进入当前登录节点的[登录安全](user-guide.zh-CN.md#v0170-单点登录)。若仍提示依赖缺失，用 `systemctl show magpie-console.service -p ExecStart` 核对服务实际使用的 Python 和包版本。复制完整回调地址，测试连接后在另一个浏览器会话验证普通用户登录。验证成功前请保留管理员的密码登录方式。
+
 ## 排障与升级
 
 | 现象 | 处理 |
@@ -65,15 +97,15 @@ include /opt/magpie-console/console.inc;
 
 **改配置**时，Compose 修改 `console.env` 后运行 `docker compose up -d --force-recreate console`。systemd 修改 `/etc/magpie-console/console.env` 后运行 `sudo systemctl restart magpie-console`。安装完成后将 systemd 的源码目录配置副本移到安全位置。
 
-**升级前**停止写入，成套备份环境配置、网关、程序与状态。保留 Compose 的 `console-state` 卷或 systemd 的 `/var/lib/magpie-console`，包含 SQLite 和已有的 `backup.key`。禁止使用 `down -v` 升级。
+**升级前**停止写入，成套备份环境配置、网关、程序与状态。保留 Compose 的 `console-state` 卷或 systemd 的 `/var/lib/magpie-console`，包含 SQLite 和已有的 `backup.key`、`oidc.key`。禁止使用 `down -v` 升级。
 
-- Compose 在原项目目录保留配置及网络，更新可信源码后执行 `docker compose up -d --build`。
+- Compose 在原项目目录保留配置及网络，更新可信源码后执行 `docker compose up -d --build`。使用 OIDC 时按[上述步骤](#oidc-部署)保留构建参数。
 - systemd 执行 `python3 -I build.py`，再用 `sudo install -m 0644 dist/console.pyz /opt/magpie-console/console.pyz` 替换程序并重启服务。
 - 用 `curl -fsS http://127.0.0.1:18425/magpie-console/health` 核对版本，再验证登录、授权和密钥状态。失败时先限制访问，恢复同一快照后再开放。独立安装默认关闭网页升级。
 
 更多内容见[手动部署、OIDC、签名升级及历史版本迁移](operations.zh-CN.md)。
 
-**升级到 v0.17.0** 前备份配置、应用和节点状态。启动自动创建 oidc_settings、oidc_links、oidc_blocked 三张表。未使用 OIDC 时无需安装额外组件。启用前需在实际运行控制台的 Python 环境中安装 requirements-sso.txt，要求 PyJWT[crypto] 版本至少 2.10.1 且低于 3。Compose 用 `WITH_SSO=1 docker compose up -d --build`，后续重建也要保留该参数。systemd 安装、内网白名单和旧配置迁移见[运维说明](operations.zh-CN.md)。
+**升级到 v0.17.0** 前备份配置、应用和节点状态。启动自动创建 oidc_settings、oidc_links、oidc_blocked 三张表。未使用 OIDC 时无需安装额外组件。启用前需在实际运行控制台的 Python 环境中安装 requirements-sso.txt，要求 PyJWT[crypto] 版本至少 2.10.1 且低于 3。参见 [Compose 和 systemd 部署步骤](#oidc-部署)。内网白名单和旧配置迁移见[运维说明](operations.zh-CN.md#v0170-身份限制和恢复)。
 
 密钥文件 oidc.key 首次保存客户端密钥时生成，属主为服务用户，权限 0600。分开保护密钥和同一恢复点的数据库。网页策略备份不含 OIDC 设置、绑定或密码策略。回退旧代码可能恢复原环境配置和已禁用的密码登录。回退前限制外部访问，恢复配套快照并重新核对权限。
 

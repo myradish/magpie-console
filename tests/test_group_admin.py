@@ -220,11 +220,11 @@ class GroupAdmin(unittest.TestCase):
                 OIDC_CLIENT_ID="mc",
                 OIDC_USERS=json.dumps({"stable": t.uid}),
             ),
-            patch.object(security, "exchange", return_value="stable"),
+            patch.object(security, "exchange", return_value={"sub": "stable"}),
         ):
             params = dict(
                 proof="browser",
-                state=security.stash(dict(kind="oidc", proof="browser")),
+                state=security.stash(dict(kind="oidc", proof="browser", cfg={"revision": "env"})),
                 code="mock",
             )
             pending = t.api("oidc-finish", params)

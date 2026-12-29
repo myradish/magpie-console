@@ -21,7 +21,7 @@ class Direct(HTTPRedirectHandler):
         return None
 
 
-def request(url, token="", data=None, limit=8 << 20, timeout=12):
+def request(url, token="", data=None, limit=8 << 20, timeout=12, *, handlers=()):
     headers = {"Accept": "application/json", "User-Agent": "Magpie-Console"}
     if token:
         headers["Authorization"] = "Bearer " + token
@@ -30,7 +30,7 @@ def request(url, token="", data=None, limit=8 << 20, timeout=12):
         data = json.dumps(data).encode()
     req = Request(url, data, headers)
     try:
-        with build_opener(ProxyHandler({}), Direct()).open(req, timeout=timeout) as res:
+        with build_opener(ProxyHandler({}), Direct(), *handlers).open(req, timeout=timeout) as res:
             raw = res.read(limit + 1)
             if len(raw) > limit:
                 raise Problem("数据量超限，请缩短时间范围", 502)

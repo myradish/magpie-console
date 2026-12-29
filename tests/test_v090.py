@@ -256,18 +256,18 @@ class Security(unittest.TestCase):
                 OIDC_CLIENT_ID="mc",
                 OIDC_USERS=json.dumps({"stable": t.uid}),
             ),
-            patch.object(security, "exchange", return_value="stable"),
+            patch.object(security, "exchange", return_value={"sub": "stable"}),
         ):
             params = dict(
-                proof="browser", state=security.stash(dict(kind="oidc", proof="browser")), code="mock"
+                proof="browser", state=security.stash(dict(kind="oidc", proof="browser", cfg={"revision": "env"})), code="mock"
             )
             sid = t.api("oidc-finish", params)
             self.assertEqual(t.api("me", sid=sid)["id"], t.uid)
             t.failure(403, "oidc-finish", params)
-            params["state"] = security.stash(dict(kind="oidc", proof="browser"))
+            params["state"] = security.stash(dict(kind="oidc", proof="browser", cfg={"revision": "env"}))
             t.failure(403, "oidc-finish", dict(params, proof="other"))
             m.change_user("disable-user", dict(id=t.uid))
-            params["state"] = security.stash(dict(kind="oidc", proof="browser"))
+            params["state"] = security.stash(dict(kind="oidc", proof="browser", cfg={"revision": "env"}))
             t.failure(403, "oidc-finish", params)
 
     def test_oidc_requires_second_factor(self):
@@ -283,10 +283,10 @@ class Security(unittest.TestCase):
                 OIDC_CLIENT_ID="mc",
                 OIDC_USERS=json.dumps({"stable": t.uid}),
             ),
-            patch.object(security, "exchange", return_value="stable"),
+            patch.object(security, "exchange", return_value={"sub": "stable"}),
         ):
             params = dict(
-                proof="browser", state=security.stash(dict(kind="oidc", proof="browser")), code="mock"
+                proof="browser", state=security.stash(dict(kind="oidc", proof="browser", cfg={"revision": "env"})), code="mock"
             )
             result = t.api("oidc-finish", params)
             proof = dict(ticket=result["ticket"], proof="browser", otp=security.code(secret, step))
@@ -334,6 +334,6 @@ class Security(unittest.TestCase):
             opener.return_value.open.side_effect = lambda *a, **kw: io.BytesIO(
                 json.dumps(dict(id_token=raw)).encode()
             )
-            self.assertEqual(security.exchange(item, "mock"), "stable")
+            self.assertEqual(security.exchange(item, "mock")["sub"], "stable")
             with self.assertRaises(ValueError):
                 security.exchange(dict(item, nonce="different"), "mock")

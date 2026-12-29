@@ -1622,3 +1622,15 @@ dialog:has(.report-tools) { width: min(900px, 96vw); }
   .daily-pair { grid-template-columns: 1fr; gap: 0; }
   .system-tabs button { font-size: 12px; }
 }
+.oidc-info, .oidc-address, #oidcResult, #oidcUsers .wrap, #auth #sso {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.oidc-address {
+  padding: 10px 0;
+  font-size: 13px;
+}
+.oidc-address button { margin-left: 12px; }
+.oidc-address code { display: block; margin-top: 4px; color: var(--dim); }
+#oidcUsers .name, #oidcUsers small { max-width: 190px; overflow-wrap: anywhere; }
+#oidcUsers td { white-space: normal; overflow-wrap: anywhere; }

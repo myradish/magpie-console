@@ -17,6 +17,7 @@ import admin_password
 import backups
 import insights
 import security
+import oidc
 import alerts
 import operations
 import management
@@ -32,6 +33,7 @@ assets = {"": ("index.html", "text/html"), "app.js": ("app.js", "text/javascript
           "en.js": ("en.js", "text/javascript"), "i18n.js": ("i18n.js", "text/javascript"),
           "management.js": ("management.js", "text/javascript"),
           "scopes.js": ("scopes.js", "text/javascript"),
+          "oidc.js": ("oidc.js", "text/javascript"),
           "workspace.js": ("workspace.js", "text/javascript"),
           "controls.js": ("controls.js", "text/javascript"),
           "portal.js": ("portal.js", "text/javascript"),
@@ -129,6 +131,7 @@ def account_action(op, args, person, sid):
                    and until > time.monotonic()}
         if op == "security":
             return dict(factor=bool(security.factor(uid)), sso=security.options(),
+                        passwordDisabled=security.password_disabled(uid),
                         networks=[str(n) for n in security.networks("ALLOWED_NETWORKS")] if admin else None,
                         sessions=[dict(id=session_id(k),current=k==sid,**{f:p[f] for f in ("ip","name","at","method")})
                                   for k,p in visible.items()])
@@ -138,11 +141,7 @@ def account_action(op, args, person, sid):
                 raise Problem("请选择有效的其他会话",403)
             del sessions[target]
             return {}
-        if person.get("failedChecks",0) >= 5:
-            sessions.pop(sid,None)
-            raise Problem("确认失败次数过多，请重新登录",401)
-        person["failedChecks"] = person.get("failedChecks",0)+1
-        security.reauth(person, args["password"])
+        confirm_password(person, sid, args["password"])
         if op == "factor-start":
             if security.factor(uid):
                 raise Problem("已开启动态口令",409)
@@ -172,6 +171,52 @@ def account_action(op, args, person, sid):
             if other["id"]==uid and (key!=sid or op=="password"):
                 sessions.pop(key,None)
         return {}
+
+
+def confirm_password(person, sid, password):
+    if person.get("failedChecks", 0) >= 5:
+        sessions.pop(sid, None)
+        raise Problem("确认失败次数过多，请重新登录", 401)
+    person["failedChecks"] = person.get("failedChecks", 0) + 1
+    security.reauth(person, password)
+
+
+def oidc_action(op, args, person, sid, event):
+    def validate():
+        if sid not in sessions or sessions[sid][0] <= time.monotonic():
+            raise Problem("会话失效", 401)
+        accounts.validate(person)
+
+    with management.MUTEX, lock:
+        validate()
+        if op == "oidc-settings":
+            return oidc.inspect()
+        if op != "oidc-test":
+            confirm_password(person, sid, args.get("password", ""))
+            person["failedChecks"] = 0
+    # Network I/O must never hold the login or gateway policy locks.
+    if op != "oidc-bind":
+        prepared = oidc.prepare(args)
+        cfg = prepared[0]
+        if op == "oidc-test" or cfg["enabled"]:
+            event["target"] = "discovery"
+            result = oidc.probe(cfg)
+            if op == "oidc-test":
+                return result
+    with management.MUTEX, lock:
+        validate()
+        with management.db() as c:
+            if op == "oidc-save":
+                oidc.save(c, args, prepared)
+                event["target"] = "enabled" if cfg["enabled"] else "disabled"
+            else:
+                action = oidc.bind(c, args)
+                event["target"] = action + " " + args["id"]
+        for key, (_, other) in list(sessions.items()):
+            if (op == "oidc-save" and other.get("method") == "SSO" or
+                    op == "oidc-bind" and other["id"] == args["id"]):
+                sessions.pop(key, None)
+        return {} if sid in sessions else {"relogin": True}
 
 
 def nodes():
@@ -335,24 +380,40 @@ class Handler(BaseHTTPRequestHandler):
             expected = "Bearer " + os.environ["PEER_TOKEN"]
             if self.headers.get("Origin") or not hmac.compare_digest(self.headers.get("Authorization", ""), expected):
                 raise Problem("节点令牌无效", 403)
+            if op.startswith("oidc-"):
+                self.trace("denied", {}, "peer", "local")
+                raise Problem("登录安全只允许本机操作", 403)
             self.trace(op, args, "peer", "local")
             return local(op, args)
         if (self.path != PREFIX + "api" or self.headers.get("X-MC") != "1" or
                 self.headers.get("Origin", os.environ["ORIGIN"]) != os.environ["ORIGIN"]):
             raise Problem("来源无效", 403)
         if op == "auth-options":
-            return {"sso":security.options()}
+            cfg = oidc.current()
+            return dict(sso=True, label=cfg["label"]) if cfg["enabled"] else {"sso": False}
         if op == "oidc-start":
-            return security.begin()
+            try:
+                return security.begin()
+            except Problem:
+                self.trace("sso-login", {}, "sso", "local")
+                self.event["target"] = "discovery"
+                raise
         if op in ("oidc-finish","oidc-otp"):
             self.trace("sso-login",{},"sso","local")
             if op=="oidc-finish":
-                person = security.finish(args)
+                try:
+                    person = security.finish(args)
+                except Problem as exc:
+                    self.event["target"] = getattr(exc, "reason", "state")
+                    raise
                 if security.factor(person["id"]):
+                    self.event["target"] = "otp-required"
                     return {"ticket":security.stash(dict(kind="otp",proof=args["proof"],person=person),120)}
             else:
+                self.event["target"] = "otp"
                 person = security.take(args["ticket"],"otp",args["proof"])["person"]
             self.trace("sso-login",{},"user:"+person["name"],"local")
+            self.event["target"] = "otp" if op == "oidc-otp" else "session"
             self.cookie = login(self.ip,None,None,args.get("otp",""),person)
             return {}
         if op == "login-otp":
@@ -418,6 +479,13 @@ class Handler(BaseHTTPRequestHandler):
         if person["role"] != "admin":
             self.trace("denied", {}, actor, "local")
             raise Problem(accounts.DENIED, 403)
+        if op in ("oidc-settings", "oidc-test", "oidc-save", "oidc-bind"):
+            if data.get("node", "local") != "local":
+                self.trace("denied", {}, actor, "local")
+                raise Problem("登录安全只允许本机操作", 403)
+            if op != "oidc-settings":
+                self.trace(op, {}, actor, "local")
+            return oidc_action(op, args, person, sid, self.event if op != "oidc-settings" else None)
         self.trace(op, args, actor, data.get("node", "local"))
         if op == "support-visibility":
             if data.get("node", "local") != "local":

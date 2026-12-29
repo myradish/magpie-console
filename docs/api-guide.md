@@ -1,6 +1,6 @@
 # 控制台 API 接入指南
 
-适用于 v0.13.0 至 v0.16.0。HTTPS 基础路径为 /magpie-console/，接口与应用一起发布。本文为接入契约。控制台调用的上游协议见 [Magpie 管理接口](https://github.com/yetone/magpie/blob/main/docs/reference.md)。
+适用于 v0.13.0 至 v0.17.0。HTTPS 基础路径为 /magpie-console/，接口与应用一起发布。本文为接入契约。控制台调用的上游协议见 [Magpie 管理接口](https://github.com/yetone/magpie/blob/main/docs/reference.md)。
 
 v0.12.0 在浏览器本地切换界面语言。管理 API 的请求字段、状态码、返回值和错误原文保持不变。告警筛选等操作仍提交原始值。语言包通过浏览器导入，无需向 API 上传文件。文件格式见[语言包指南](language-packs.md)。
 
@@ -91,19 +91,38 @@ curl -fsS -H "Authorization: Bearer $PEER_TOKEN" \
 
 |本机 op|args 与返回|
 |---|---|
-|auth-options|免登录，返回 sso 布尔值。缺少可选依赖时 oidc-start 返回 503|
+|auth-options|免登录，返回 sso 布尔值。v0.17.0 启用时额外返回 label，留空用默认文案。缺少可选依赖时 oidc-start 返回 503|
 |login|name、password，已绑定时加六位字符串 otp。凭据校验同一 IP 在 300 秒内失败 8 次后限流，登录成功清零|
 |oidc-start|免登录，返回 url、proof。当前标签页保留 proof 后跳转。授权码使用 PKCE S256|
 |oidc-finish|传回调中的 code、state 和原 proof。state 五分钟内一次有效。验证通过签发会话，已绑定动态口令则仅返回 ticket|
 |oidc-otp|传 ticket、proof、otp，票据两分钟内一次有效。通过后签发本地会话|
-|security|返回 factor、sso、sessions。管理角色额外返回 networks，可查看全节点会话。会话 id 仅用于撤销|
+|security|返回 factor、sso、sessions，v0.17.0 增加 passwordDisabled。管理角色额外返回 networks，可查看全节点会话。会话 id 仅用于撤销|
 |revoke-session|传可见的其他会话 id。当前会话使用 logout|
 |password|实名用户传 password、newPassword，已绑定时加 otp。新密码至少 12 位，成功后全端重新登录|
 |factor-start|传 password，返回 secret、ticket。只在绑定时显示密钥|
 |factor-enable / factor-disable|传 password 和 otp，开启时额外传同一会话的 ticket。TOTP 为 6 位、30 秒周期，允许相邻一步且拒绝重放，变更后撤销其他会话|
 |personal|profile 增加 scope、remaining、recoverBy，按窗口返回剩余指标和预计恢复 Unix 秒数。keys 可含 scope、hold、counters。无法安全归属时省略计数|
 
-SSO 根据 OIDC_USERS 映射稳定 sub，仅允许已启用、已有登录权限的用户。角色以本地记录为准。安全设置连续确认失败五次后需重新登录。以下操作要求管理员会话或目标节点 peer 凭据。
+首次网页保存之前，SSO 根据 OIDC_USERS 映射稳定 sub。已有用户须启用并具有登录权限，角色以本地记录为准。安全设置连续确认失败五次后需重新登录。
+
+### v0.17.0 OIDC 管理
+
+四个接口只接受本机管理员浏览器会话，node 为 local。拒绝 peer 或跨节点操作。写入时提供当前管理员 password。不要记录凭据、票据、授权码、身份声明或请求正文。
+
+|op|输入和返回|
+|---|---|
+|oidc-settings|无参数。返回当前设置、revision、hasSecret、redirect、discovery、diagnostic 和 users。revision 为 env 表示还未使用网页配置。用户条目带 id、name、enabled、role、loginRevision、subject、email、hasPassword、passwordDisabled。无客户端密钥原文|
+|oidc-test|传完整候选配置与 revision。无需 password 或 secret。仅读取发现文档与 JWKS。成功返回 keyCount 和 redirect。不会校验真实登录、保存配置或改动用户|
+|oidc-save|传完整候选配置、revision、password。替换密钥时增加 secret。更换旧 Issuer 或客户端时需 confirmReset=true 并重新设置密钥策略。启用前强制执行连接检查。成功结束本机 SSO 会话|
+|oidc-bind|传 revision、id、loginRevision、subject、email、布尔型 passwordDisabled 和 password。清空 subject 解除绑定，清空 email 取消邮箱登记。绑定变更撤销该用户全部会话。恢复密码登录需已有密码|
+
+候选配置包含布尔型 enabled、matchEmail、createUser，字符串 label、issuer、client、scopes、domains、orgClaim、organizations 和 secretMode。secretMode 取 keep、replace 或 clear。scopes 以空格分隔且必须含 openid。domains 和 organizations 使用逗号分隔。启用邮箱策略或自动开户需要 email 范围。只有已验证邮箱可以自动绑定普通用户，自动开户还需域名或组织限制。首次保存采用相同平台和客户端时导入原环境映射。
+
+写入成功返回空对象，当前会话被撤销时返回 relogin=true。版本冲突返回 409，先重新读取再核对。依赖缺失返回 503，证书、发现文档和公钥获取失败返回 502。审计记录 oidc-test、oidc-save、oidc-bind、oidc-match、oidc-create 和 sso-login。登录失败只记录所处阶段。
+
+### 节点管理操作
+
+以下操作要求管理员会话或目标节点 peer 凭据。
 
 |管理 op|args 与返回|
 |---|---|

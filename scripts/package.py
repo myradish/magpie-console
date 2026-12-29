@@ -61,6 +61,7 @@ FILES = [
     "tests/test_policies.py",
     "tests/test_portal.py",
     "tests/test_scopes.py",
+    "tests/test_oidc.py",
     "tests/test_v090.py",
     "tests/test_group_admin.py",
     "tests/test_v011.py",
@@ -128,7 +129,7 @@ def main():
     app = ["app/" + f for f in (
         "VERSION __main__.py accounts.py admin_password.py alerts.py app.css app.js backups.py cards.py "
         "controls.js delivery.py en.js i18n.js gateway.py index.html insights.py management.js management.py "
-        "operations.py pools.py portal.js reporting.py scopes.js scopes.py security.py workspace.js"
+        "oidc.js oidc.py operations.py pools.py portal.js reporting.py scopes.js scopes.py security.py workspace.js"
     ).split()]
     source = FILES + app
     data = {name: check(name) for name in source}

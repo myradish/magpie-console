@@ -246,21 +246,22 @@ function securityPage(d) {
   return (
     title(
       tr("登录安全"),
-      viewer.id ? wb("password", tr("修改密码"), "", "primary") : "",
+      viewer.id && !d.passwordDisabled ? wb("password", tr("修改密码"), "", "primary") : "",
     ) +
     panel(
       tr("本机登录方式"),
       '<div class="pad">' +
         `<div class="rule"><strong>${esc(tr("动态口令"))}</strong>` +
         tag(d.factor ? tr("已开启") : tr("未开启"), d.factor ? "" : "off") +
-        wb(
-          d.factor ? "disable" : "enable",
-          d.factor ? tr("关闭双因素") : tr("开启双因素"),
-        ) +
+        (d.passwordDisabled
+          ? sub(tr("已禁用密码登录，安全设置请联系管理员"))
+          : wb(
+              d.factor ? "disable" : "enable",
+              d.factor ? tr("关闭双因素") : tr("开启双因素"),
+            )) +
         "</div>" +
-        `<div class="rule"><strong>${esc(tr("单点登录 · OIDC"))}</strong>` +
-        tag(d.sso ? tr("已配置") : tr("未配置"), d.sso ? "" : "off") +
-        "</div>" +
+        (d.oidc ? "" : `<div class="rule"><strong>${esc(tr("单点登录 · OIDC"))}</strong>` +
+          tag(d.sso ? tr("已配置") : tr("未配置"), d.sso ? "" : "off") + "</div>") +
         (d.networks
           ? `<div class="rule"><strong>${esc(tr("IP 白名单"))}</strong>` +
             esc(
@@ -272,6 +273,7 @@ function securityPage(d) {
           : "") +
         "</div>",
     ) +
+    (d.oidc ? oidcPanel(d.oidc) : "") +
     panel(
       viewer.role === "admin" ? tr("本机登录会话") : tr("我的登录会话"),
       table(
@@ -379,7 +381,11 @@ async function workspacePage(g) {
   if (name === "backups") return backupPage();
   if (name === "fleet")
     d = await Promise.allSettled(nodes.map((n) => call("fleet", {}, n.id)));
-  else if (name === "security") d = await call("security", {}, "local");
+  else if (name === "security") {
+    const admin = viewer.role === "admin";
+    d = await call("security", {}, "local");
+    if (admin && g === generation) d.oidc = await call("oidc-settings", {}, "local");
+  }
   else if (name === "pools") {
     const [p, a] = await Promise.all([
       call("pools"),
@@ -533,6 +539,7 @@ async function workspaceAction(op, index) {
   const local = (name, args) => call(name, args, "local");
   const password = field(tr("当前密码"), "password", "", "password");
   const otp = field(tr("动态口令"), "otp");
+  if (op.startsWith("oidc-")) return oidcAction(op, index, local);
   if (op === "sso") {
     try {
       const res = await local("oidc-start", {});
@@ -714,7 +721,7 @@ async function workspaceStart() {
   const callback = q.has("state") && (q.has("code") || q.has("error"));
   if (callback) history.replaceState(null, "", location.pathname);
   const opts = await call("auth-options", {}, "local");
-  $("#sso").hidden = !opts.sso;
+  renderSSO(opts);
   if (callback) {
     const proof = sessionStorage.getItem("mc-proof");
     sessionStorage.removeItem("mc-proof");

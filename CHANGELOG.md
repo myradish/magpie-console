@@ -1,5 +1,10 @@
 # 版本说明
 
+## v0.17.0 · 未发布 / Unreleased
+
+- 管理员可在「系统配置 → 登录安全」配置本机 OIDC、检查连接、管理用户绑定和密码登录。默认关闭自动开户，支持已验证邮箱及组织限制。升级前请阅读[依赖与回退说明](docs/deployment.zh-CN.md)。
+- Configure node-local OIDC in **System settings → Sign-in security**. Test discovery, manage user bindings and restrict password sign-in. Registration is opt-in. Check [dependencies and rollback](docs/deployment.md) before upgrading.
+
 ## v0.16.0 · 未发布 / Unreleased
 
 - 「系统」新增「通知告警」和「系统配置」两个入口。飞书日报支持按节点查询历史、查看投递诊断、下载与确认补发。保留旧配置 22:00，新配置默认 22:05。存档默认 90 天，升级前请阅读[数据保留和回退说明](docs/deployment.zh-CN.md)。

@@ -84,7 +84,8 @@ def verify(name, password):
         return None
     with m.db() as c:
         r = c.execute("""SELECT u.id,u.name,l.role,l.salt,l.hash,l.revision FROM users u
-                         JOIN logins l ON l.uid=u.id WHERE u.name=? AND u.enabled=1""", (name,)).fetchone()
+                         JOIN logins l ON l.uid=u.id LEFT JOIN oidc_links b ON b.uid=u.id
+                         WHERE u.name=? AND u.enabled=1 AND COALESCE(b.password_disabled,0)=0""", (name,)).fetchone()
     candidate = digest(password, r["salt"] if r else bytes(16))
     if r and hmac.compare_digest(candidate, r["hash"]):
         return {k: r[k] for k in ROOT}
@@ -97,6 +98,9 @@ def validate(person):
             valid = c.execute("""SELECT 1 FROM logins l JOIN users u ON l.uid=u.id
                                  WHERE u.id=? AND u.enabled=1 AND l.revision=? AND l.role=?""",
                               (person["id"], person["revision"], person["role"])).fetchone()
+            if "ssoRevision" in person:
+                rev = c.execute("SELECT revision FROM oidc_settings").fetchone()
+                valid = valid and person["ssoRevision"] == (rev[0] if rev else "env")
         if not valid:
             raise gw.Problem("账号或权限已变更，请重新登录", 401)
 

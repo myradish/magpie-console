@@ -43,6 +43,17 @@ In **Gateway keys → Limits**, use USD 0.0001 increments. A blank or zero cost 
 
 Check the models, subscription window and stop percentage shown for advanced limits. Edit these rules in Magpie. For a native **key group**, Magpie shares settings across keys even if they belong to different Console users. Manage the shared settings in Magpie. Resetting an individual usage counter remains available. If account access drifts, the console attempts to pause that key. Check the group and user grants before ungrouping the key in Magpie and retrying synchronization. An account group used for subscriptions is a separate setting.
 
+## Single sign-on in v0.17.0
+
+1. Sign in with a local administrator password. Open **System → System settings → Sign-in security → Configure OIDC**. This manages the sign-in node regardless of the node selector. Keep madmin available for emergency access.
+2. Register the exact Redirect URI including its final slash. Enter the issuer, client ID, optional button label and space-separated scopes including openid. Public clients leave the secret blank. Confidential clients use client_secret_basic. A blank field retains an existing secret unless you select Clear.
+3. **Test connection** checks dependencies, HTTPS discovery, certificate trust, issuer, endpoint URLs, advertised capabilities and signing keys. It sends no password or client secret. Save with SSO disabled, then open **User bindings**. Search by name, ID, email or subject. Edit a regular user with sign-in access and enter the exact sub.
+4. Enable SSO and confirm with your administrator password. Verify credentials, callback, role, two-factor authentication and audit events by signing in from a separate browser session. Saving configuration ends all SSO sessions. Editing a binding ends the user's sessions.
+5. Matching and registration are opt-in. Include email in scopes. A signed ID token must contain a verified email. Matching uses the address explicitly entered for a regular user. Administrators and group administrators require manual binding. Registration requires an allowed domain or organization and creates a regular account without a password, keys or additional grants. Domain restrictions apply to exact domains. Organization IDs match a string claim exactly. All configured restrictions apply to every SSO login.
+6. Verify sign-in before disabling passwords. Unlinking blocks automatic relinking and preserves the password setting. To recover access, set a strong password in Users and turn password sign-in back on in User bindings. Password confirmation for security changes is unavailable while password sign-in is disabled.
+
+Web settings override environment settings. Changing issuer or client ID requires confirmation to clear bindings and registered emails. Replace or explicitly clear any previous secret.
+
 ## Notifications and system settings in v0.16.0
 
 Administrators can switch between Alerts and Feishu reports under **System → Notifications**. **System settings** groups nodes, fleet management, sign-in security and backups. Security stays local to the signed-in console. Other roles still have a separate security entry.

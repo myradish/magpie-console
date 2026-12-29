@@ -137,6 +137,8 @@ const languages = (() => {
   function apply() {
     document.documentElement.lang = active;
     for (const render of renderers) render();
+    const sso = document.getElementById("sso");
+    if (sso?.dataset) sso.textContent = sso.dataset.label || translate("单点登录 · SSO");
     buttons.forEach((b) => {
       b.title = translate("语言设置");
       b.setAttribute("aria-label", b.title);

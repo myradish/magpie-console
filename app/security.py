@@ -16,6 +16,7 @@ from urllib.request import ProxyHandler, Request, build_opener
 import accounts
 import gateway as gw
 import management as m
+import oidc
 
 pending = {}
 mutex = threading.Lock()
@@ -86,32 +87,12 @@ def reauth(person, password):
 
 
 def options():
-    return bool(os.getenv("OIDC_ISSUER") and os.getenv("OIDC_CLIENT_ID") and os.getenv("OIDC_USERS"))
+    return oidc.current()["enabled"]
 
 
-def endpoint(value):
-    gw.secure_url(value)
-    return value
-
-
-def config():
-    issuer = os.environ["OIDC_ISSUER"]
-    gw.secure_url(issuer)
-    client = os.environ["OIDC_CLIENT_ID"]
-    redirect = gw.secure_url(os.environ["ORIGIN"]) + "/magpie-console/"
-    metadata = gw.request(
-        issuer.rstrip("/") + "/.well-known/openid-configuration", timeout=6, limit=262144
-    )
-    if metadata.get("issuer") != issuer:
-        raise gw.Problem("SSO 签发方不匹配")
-    return dict(
-        issuer=issuer,
-        client=client,
-        redirect=redirect,
-        auth=endpoint(metadata["authorization_endpoint"]),
-        token=endpoint(metadata["token_endpoint"]),
-        keys=endpoint(metadata["jwks_uri"]),
-    )
+def password_disabled(uid):
+    with m.db() as c:
+        return bool(c.execute("SELECT 1 FROM oidc_links WHERE uid=? AND password_disabled=1", (uid,)).fetchone())
 
 
 def stash(item, ttl=300):
@@ -142,16 +123,10 @@ def take(key, kind, proof, *, consume=True):
 
 
 def begin():
-    if not options():
+    policy = oidc.current()
+    if not policy["enabled"]:
         raise gw.Problem("未启用单点登录", 403)
-    try:
-        import jwt
-
-        if not jwt.algorithms.has_crypto:
-            raise ImportError
-    except ImportError:
-        raise gw.Problem("节点未安装单点登录组件", 503) from None
-    cfg = config()
+    cfg = oidc.discover(policy)
     proof, nonce, verifier = (secrets.token_urlsafe(36) for _ in range(3))
     state = stash(dict(kind="oidc", proof=proof, cfg=cfg, nonce=nonce, verifier=verifier))
     challenge = (
@@ -161,7 +136,7 @@ def begin():
         dict(
             response_type="code",
             client_id=cfg["client"],
-            scope="openid",
+            scope=policy["scopes"],
             state=state,
             redirect_uri=cfg["redirect"],
             nonce=nonce,
@@ -182,7 +157,8 @@ def exchange(item, auth_code):
         redirect_uri=cfg["redirect"],
         grant_type="authorization_code",
     )
-    secret = os.getenv("OIDC_CLIENT_SECRET")
+    with m.db() as c:
+        secret = oidc.secret(c, cfg)
     headers = {"Accept": "application/json"}
     if secret:
         basic = quote_plus(cfg["client"]) + ":" + quote_plus(secret)
@@ -190,23 +166,15 @@ def exchange(item, auth_code):
     else:
         body["client_id"] = cfg["client"]
     req = Request(cfg["token"], data=urlencode(body).encode(), headers=headers)
-    with build_opener(ProxyHandler({}), gw.Direct()).open(req, timeout=8) as r:
+    with build_opener(ProxyHandler({}), gw.Direct(), *oidc.handlers(cfg["revision"])).open(req, timeout=8) as r:
         token = json.loads(r.read(262144))["id_token"]
     header = jwt.get_unverified_header(token)
-    keys = gw.request(cfg["keys"], limit=524288, timeout=6)["keys"]
-    choices = [
-        k
-        for k in keys
-        if k.get("kid") == header["kid"]
-        and k.get("kty") == "RSA"
-        and k.get("use", "sig") == "sig"
-        and k.get("alg", "RS256") == "RS256"
-    ]
+    choices = [k for k in oidc.signing_keys(cfg["keys"], cfg["revision"]) if k["kid"] == header["kid"]]
     if len(choices) != 1 or header.get("alg") != "RS256":
         raise ValueError
     claims = jwt.decode(
         token,
-        jwt.PyJWK.from_dict(choices[0], algorithm="RS256").key,
+        oidc.public_key(choices[0]),
         algorithms=["RS256"],
         issuer=cfg["issuer"],
         audience=cfg["client"],
@@ -223,25 +191,36 @@ def exchange(item, auth_code):
         and "azp" not in claims
     ):
         raise ValueError
-    return claims["sub"]
+    return claims
 
 
 def finish(args):
-    if not options():
-        raise gw.Problem("未启用单点登录", 403)
     item = take(args["state"], "oidc", args["proof"])
+    revision = item["cfg"]["revision"]
+    reason = "configuration"
     try:
-        sub = exchange(item, args["code"])
-        uid = json.loads(os.environ["OIDC_USERS"])[sub]
-        with m.db() as c:
+        policy = oidc.current()
+        if not policy["enabled"] or revision != policy["revision"]:
+            raise ValueError
+        reason = "token"
+        claims = exchange(item, args["code"])
+        with m.MUTEX, m.db() as c:
+            reason = "configuration"
+            if revision != oidc.settings(c)["revision"]:
+                raise ValueError
+            reason = "identity"
+            uid, action = oidc.resolve(c, policy, claims)
             row = c.execute(
                 """SELECT u.id,u.name,l.revision,l.role FROM users u JOIN logins l
-                               ON u.id=l.uid WHERE u.enabled=1 AND u.id=?""",
-                (uid,),
+                   ON u.id=l.uid WHERE u.enabled=1 AND u.id=?""", (uid,),
             ).fetchone()
-        if row and uid:
-            return dict(row)
+            if not row or not uid:
+                raise ValueError
+        if action:
+            m.record(action, uid, actor="sso")
+        return dict(row, ssoRevision=revision)
     except Exception:
-        # Provider exceptions can contain codes or token responses. Do not log these.
-        pass
-    raise gw.Problem("单点登录失败，请核对身份映射和账号状态", 403)
+        # Never propagate provider exception text, token data or user claims.
+        error = gw.Problem("单点登录失败，请核对身份映射和账号状态", 403)
+        error.reason = reason
+        raise error from None

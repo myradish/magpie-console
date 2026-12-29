@@ -40,6 +40,11 @@ def initialize():
     with db() as c:
         c.executescript("""
         CREATE TABLE IF NOT EXISTS pool_limits(gid TEXT PRIMARY KEY, budgets TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS oidc_settings(
+          id INTEGER PRIMARY KEY CHECK(id=1), body TEXT NOT NULL, secret BLOB, revision TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS oidc_links(
+          uid TEXT PRIMARY KEY, subject TEXT UNIQUE, email TEXT UNIQUE, password_disabled INTEGER NOT NULL);
+        CREATE TABLE IF NOT EXISTS oidc_blocked(identity TEXT PRIMARY KEY);
         CREATE TABLE IF NOT EXISTS factors(uid TEXT PRIMARY KEY, secret TEXT NOT NULL, last INTEGER NOT NULL);
         CREATE TABLE IF NOT EXISTS users(
           id TEXT PRIMARY KEY, name TEXT UNIQUE COLLATE NOCASE, note TEXT,
@@ -222,6 +227,8 @@ def change_user(op, args):
             if c.execute("SELECT 1 FROM scope_users WHERE uid=?", (uid,)).fetchone():
                 raise gw.Problem("请先解除此用户的订阅授权",409)
             c.execute("DELETE FROM managed_groups WHERE uid=?", (uid,))
+            import oidc
+            oidc.remove_user(c, uid)
             c.execute("DELETE FROM factors WHERE uid=?", (uid,))
             c.execute("DELETE FROM users WHERE id=?", (uid,))
             c.execute("DELETE FROM logins WHERE uid=?", (uid,))

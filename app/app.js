@@ -965,6 +965,7 @@ async function action(a, i) {
   else if (a === "logout") {
     await call("logout");
     loggedOut();
+    renderSSO(await call("auth-options", {}, "local"));
   } else if (a === "close") modal.close();
   else if (a === "period") {
     period = i;

@@ -16,6 +16,7 @@ import accounts
 import admin_password
 import backups
 import insights
+import gateway
 import security
 import oidc
 import alerts
@@ -224,6 +225,8 @@ def nodes():
 
 
 def peer(row, op, args):
+    if op in ("save-route", "remove-route") and peer(row, "info", {}).get("routeGuard") is not True:
+        raise Problem("请先核对目标节点的网关与控制台版本", 409)
     if op in {"assign-key", "add-key", "batch", "remove-key", "user-limit"}:
         if not peer(row, "info", {}).get("fixedOwners"):
             raise Problem("请先升级目标节点的控制台，以确保密钥固定归属", 409)
@@ -260,7 +263,15 @@ def identity():
     return hashlib.sha256(os.environ["PEER_TOKEN"].encode()).hexdigest()[:24]
 
 
+def route_guard(version):
+    match = re.fullmatch(r"v?0\.1\.([1-9][0-9]{0,7})", version if isinstance(version, str) else "")
+    return bool(match and int(match[1]) >= 7819 and not (STATE / "job").exists())
+
+
 def local(op, args):
+    if op in ("routes", "save-route", "remove-route"):
+        version = read("status.json", {}).get("magpie", os.getenv("MAGPIE_VERSION"))
+        return gateway.routes(op, args, identity(), route_guard(version))
     if op == "live":
         return insights.live()
     if op == "costs":
@@ -280,6 +291,7 @@ def local(op, args):
         result = read("status.json", {})
         if os.getenv("MAGPIE_VERSION"):
             result.setdefault("magpie", os.environ["MAGPIE_VERSION"])
+        result["routeGuard"] = route_guard(result.get("magpie"))
         result["externalUpdates"] = os.getenv("DISABLE_UPDATES")=="1"
         result.update(features=operations.capabilities(result.get("magpie")), fixedOwners=True, identity=identity(), version=VERSION, pending=(STATE / "job").exists())
         return result

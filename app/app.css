@@ -884,6 +884,14 @@ dialog label select {
   display: block;
   font-size: 12px;
 }
+.route-member {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 0;
+}
+.route-member > span:last-child { min-width: 0; }
 .wrap {
   white-space: normal;
   overflow-wrap: anywhere;

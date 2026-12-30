@@ -34,6 +34,133 @@ class ConsoleTest(unittest.TestCase):
         self.worker = load("worker", "deploy/update.py")
         self.worker.ROOT = self.root
 
+    def route_fixture(self, **extra):
+        rows = [dict(id="demo", name="Demo", members=["p/a", "p/b", "p/c", "p/d"], **extra)]
+        self.web.write("status.json", {"magpie": "v0.1.7918"})
+        env = patch.dict(os.environ, PEER_TOKEN="node-a")
+        env.start()
+        self.addCleanup(env.stop)
+        writes = []
+
+        def native(path, body=None):
+            if path == "admin/routing-groups":
+                return {"groups": rows}
+            if path == "admin/gateway-keys/models":
+                return {"models": [{"id": "p/new"}]}
+            writes.append((path, body))
+            if path.endswith("/delete"):
+                rows.clear()
+            elif path.endswith("/create"):
+                rows.append(dict(body))
+            elif path.endswith("/update"):
+                rows[0].update(body)
+            else:
+                self.fail(path)
+            return {}
+
+        mock = patch.object(gateway, "api", side_effect=native)
+        mock.start()
+        self.addCleanup(mock.stop)
+        return rows, writes
+
+    def test_route_member_guards_and_minimal_update(self):
+        rows, writes = self.route_fixture(
+            off=["p/d"], ruleOnly=["p/b"], rules=[dict(use="p/b", more=["p/c"], intent="private")])
+        row, = self.web.local("routes", {})
+        self.assertEqual(row["protectedMembers"], ["p/b", "p/c", "p/d"])
+        self.assertNotIn("private", json.dumps(row))
+        self.assertFalse(row["deletable"])
+        args = dict(id="demo", name="Renamed", expected=row["revision"])
+        for member in row["protectedMembers"]:
+            with self.assertRaises(gateway.Problem):
+                self.web.local("save-route", dict(args, members=[m for m in row["members"] if m != member]))
+        with self.assertRaises(gateway.Problem):
+            self.web.local("remove-route", args)
+        self.assertFalse(writes)
+        members = row["members"] + ["p/new"]
+        self.web.local("save-route", dict(args, members=members, ruleOnly=[], keys=[], accounts=[]))
+        self.assertEqual(writes, [("admin/routing-groups/update",
+                                  dict(id="demo", name="Renamed", members=members))])
+        self.assertEqual(rows[0]["rules"][0]["intent"], "private")
+
+    def test_route_revision_and_scope_guards(self):
+        rows, writes = self.route_fixture()
+        row, = self.web.local("routes", {})
+        args = dict(id="demo", expected=row["revision"])
+        for change in (dict(name="New"), dict(off=["p/b"]), dict(keys=["private"]),
+                       dict(rules=[dict(use="p/c")]), dict(members=["p/b"])):
+            original = rows[0]
+            rows[0] = dict(original, **change)
+            with self.assertRaises(gateway.Problem) as error:
+                self.web.local("remove-route", args)
+            self.assertEqual(error.exception.status, 409)
+            rows[0] = original
+        with patch.dict(os.environ, PEER_TOKEN="node-b"), self.assertRaises(gateway.Problem):
+            self.web.local("remove-route", args)
+        with self.assertRaises(gateway.Problem):
+            self.web.local("remove-route", {"id":"demo"})
+        for value in ("group/other", "p/unknown"):
+            with self.assertRaises(gateway.Problem):
+                self.web.local("save-route", dict(args, name="Demo", members=[value]))
+        self.assertFalse(writes)
+        self.web.local("remove-route", args)
+        self.web.local("save-route", dict(create=True, id="new", name="New", members=["p/new"]))
+        self.assertEqual([path.split("/")[-1] for path, _ in writes], ["delete", "create"])
+
+    def test_route_unknown_node_and_complex_groups(self):
+        rows, writes = self.route_fixture()
+        for version in ("", "v0.1.7818", "v0.1.7918-dev", "unknown"):
+            self.web.write("status.json", {"magpie": version})
+            self.assertFalse(self.web.local("info", {})["routeGuard"])
+            self.assertFalse(self.web.local("routes", {})[0]["editable"])
+            with self.assertRaises(gateway.Problem):
+                self.web.local("save-route", dict(create=True, id="x", name="X", members=["p/new"]))
+        self.web.write("status.json", {"magpie": "0.1.8044"})
+        self.web.write("job", {})
+        self.assertFalse(self.web.local("info", {})["routeGuard"])
+        (self.root / "job").unlink()
+        self.assertTrue(self.web.local("info", {})["routeGuard"])
+        for extra in (dict(match=["p/*"]), dict(routing="manual"), dict(auto=True),
+                      dict(accounts=["private"]), dict(keys=["private"]), dict(off="p/b"),
+                      dict(rules=[dict(use="missing")]), dict(ruleOnly=["p/unknown"])):
+            original = rows[0]
+            rows[0] = dict(original, **extra)
+            row = self.web.local("routes", {})[0]
+            self.assertFalse(row["editable"])
+            self.assertNotIn("private", str(row))
+            with self.assertRaises(gateway.Problem):
+                self.web.local("remove-route", dict(id="demo", expected=row["revision"]))
+            rows[0] = original
+        with patch.object(self.web, "request", return_value={"version": "0.17.0"}) as remote:
+            with self.assertRaises(gateway.Problem):
+                self.web.peer(dict(url="https://qa.invalid", token="test"), "remove-route", {"id":"demo"})
+            self.assertEqual(remote.call_count, 1)
+        self.assertFalse(writes)
+
+    def test_route_rename_preserves_members_and_catalog_race_stops_write(self):
+        rows, writes = self.route_fixture(rules=[dict(use="p/b", pause=True)])
+        row, = self.web.local("routes", {})
+        args = dict(id=row["id"], name="New", expected=row["revision"], members=row["members"])
+        self.web.local("save-route", args)
+        self.assertEqual(writes, [("admin/routing-groups/update", {"id":"demo", "name":"New"})])
+        row, = self.web.local("routes", {})
+        def concurrent_change():
+            rows[0]["rules"] = [dict(use="p/a")]
+            return {"models": [{"id":"p/new"}]}
+        with patch.object(gateway, "catalog", side_effect=concurrent_change):
+            with self.assertRaisesRegex(gateway.Problem, "已变化"):
+                self.web.local("save-route", dict(args, expected=row["revision"], members=row["members"]+["p/new"]))
+        self.assertEqual(len(writes), 1)
+
+    def test_route_post_write_mismatch_is_not_retried(self):
+        rows, _ = self.route_fixture()
+        row = self.web.local("routes", {})[0]
+        with patch.object(gateway, "api", side_effect=[{"groups": rows}, {}, {"groups": rows}]) as api:
+            with self.assertRaisesRegex(gateway.Problem, "已提交"):
+                self.web.local("save-route", dict(id="demo", expected=row["revision"],
+                                                   name="New", members=row["members"]))
+            self.assertEqual(api.call_count, 3)
+
     def test_accounts_keep_disabled_and_missing_windows(self):
         data = {"accounts": {"data": [
             dict(kind="account", provider="codex", user="one", pin="p1", on=False),

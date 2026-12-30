@@ -6,6 +6,11 @@
 
 Moving from v0.13.1 to main? Back up each node and review shared keys, personal usage privacy and Feishu report retention. For OIDC, install the optional dependencies and review the rollback steps. Unreleased entries below describe source versions.
 
+## v0.18.0 · 未发布 / Unreleased
+
+- 路由组标明仅按规则、已停用和规则引用成员。受保护成员不能移除，复杂组只读。编辑与删除需要最新的节点快照。升级页新增网关安全及额度修复提示。请先阅读[多节点升级说明](docs/deployment.zh-CN.md)。
+- Routing groups now mark rule-only, disabled and referenced members. Protected members stay selected. Complex groups are read-only. Updates and deletions require a current node snapshot. Review new gateway security and quota notices and the [multi-node upgrade guide](docs/deployment.md).
+
 ## v0.17.0 · 未发布 / Unreleased
 
 - 管理员可在「系统配置 → 登录安全」配置本机 OIDC、检查连接、管理用户绑定和密码登录。默认关闭自动开户，支持已验证邮箱及组织限制。升级前请阅读[依赖与回退说明](docs/deployment.zh-CN.md)。

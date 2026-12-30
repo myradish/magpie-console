@@ -43,6 +43,14 @@ In **Gateway keys → Limits**, use USD 0.0001 increments. A blank or zero cost 
 
 Check the models, subscription window and stop percentage shown for advanced limits. Edit these rules in Magpie. For a native **key group**, Magpie shares settings across keys even if they belong to different Console users. Manage the shared settings in Magpie. Resetting an individual usage counter remains available. If account access drifts, the console attempts to pause that key. Check the group and user grants before ungrouping the key in Magpie and retrying synchronization. An account group used for subscriptions is a separate setting.
 
+## Edit model routing groups in v0.18.0
+
+As an administrator, select a node and open **Groups & routing → Model routing groups**. Regular members participate in normal routing. Rule-only members need a matching rule. Disabled members stay in the group. Manual routing uses the selected member. Rule targets include first choices, fallbacks and pause rules.
+
+Choose **Edit**. Keep locked members and at least one member available for regular routing. New models go last. Groups with protected members cannot be deleted here. Use Magpie for dynamic, manual, nested, account-bound and key-bound groups or other advanced settings. Incompatible nodes show read-only routing groups. Account groups remain separate.
+
+On conflict, refresh and compare changes. After a timeout or an unverified submission, check the node before trying again. Avoid concurrent edits in Magpie and Console. Review the gateway notices in **Updates**. Installing Console alone leaves the gateway unchanged.
+
 ## Single sign-on in v0.17.0
 
 [Set up HTTPS and optional dependencies](deployment.md#oidc-setup) · [View the configuration form](screenshots/oidc.png)

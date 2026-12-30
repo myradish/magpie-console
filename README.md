@@ -1,6 +1,6 @@
 # Magpie Console
 
-[![Source version](https://img.shields.io/badge/main-0.17.0-1557B9)](app/VERSION)
+[![Source version](https://img.shields.io/badge/main-0.18.0-1557B9)](app/VERSION)
 [![Latest release](https://img.shields.io/github/v/release/myradish/magpie-console?label=release)](https://github.com/myradish/magpie-console/releases/latest)
 [![Build](https://github.com/myradish/magpie-console/actions/workflows/release.yml/badge.svg?branch=main)](https://github.com/myradish/magpie-console/actions/workflows/release.yml)
 [![Python](https://img.shields.io/badge/python-3.10%2B-3776AB)](https://www.python.org/)
@@ -24,7 +24,7 @@ Install one console per node. Connect peers over HTTPS from the node you want to
 
 ## What's on main
 
-The current [source](app/VERSION) is **v0.17.0**. For a tagged build, use [GitHub Releases](https://github.com/myradish/magpie-console/releases/latest). See the [changelog](CHANGELOG.md) for changes since the last release.
+The current [source](app/VERSION) is **v0.18.0**. For a tagged build, use [GitHub Releases](https://github.com/myradish/magpie-console/releases/latest). See the [changelog](CHANGELOG.md) for changes since the last release.
 
 | Task | Where to start |
 | --- | --- |

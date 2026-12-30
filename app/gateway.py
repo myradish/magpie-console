@@ -353,18 +353,132 @@ def groups(op, args):
     return {}
 
 
-def routes(op, args):
+ROUTE_PATH = "admin/routing-groups"
+route_lock = threading.Lock()
+# Member-specific settings and dynamic membership need Magpie's full editor.
+ROUTE_ADVANCED = ("auto hidden disabled match matched placed pick first review classifier "
+                  "classifierMore fast ultra standard weights weightTenths caps effortMaps "
+                  "groupEfforts accounts keys template decides").split()
+
+
+def route_view(group, node, supported):
+    row = fields(group, "id name ref ready routing disabled")
+    valid = True
+
+    def names(obj, key):
+        nonlocal valid
+        values = obj.get(key, [])
+        if not isinstance(values, list) or any(not isinstance(v, str) or not v.strip() for v in values):
+            valid = False
+            return []
+        return values
+
+    members = names(group, "members")
+    off, only = names(group, "off"), names(group, "ruleOnly")
+    targets = set()
+    rules = group.get("rules", [])
+    if not isinstance(rules, list):
+        valid = False
+        rules = []
+    for rule in rules:
+        if not isinstance(rule, dict) or not isinstance(rule.get("use"), str):
+            valid = False
+            continue
+        targets.add(rule["use"])
+        targets.update(names(rule, "more"))
+    protected = targets.union(off, only)
+    complex_group = (group.get("routing") == "manual" or any(group.get(k) for k in ROUTE_ADVANCED)
+                     or any(m.startswith(("group/", "auto/")) for m in members))
+    editable = bool(supported and valid and members and not complex_group
+                    and len(set(members)) == len(members) and protected.issubset(members))
+    # Hash configuration only. Exclude transient readiness, counters and other live data.
+    config = fields(group, "id name ref members routing rules off ruleOnly " + " ".join(ROUTE_ADVANCED))
+    revision = hashlib.sha256(json.dumps([node, config], sort_keys=True).encode()).hexdigest()
+    row.update(members=members, off=off, ruleOnly=only,
+               ruleTargets=[m for m in members if m in targets],
+               protectedMembers=[m for m in members if m in protected],
+               revision=revision, editable=editable, deletable=editable and not protected)
+    return row
+
+
+def route_groups():
+    result = api(ROUTE_PATH)
+    if not isinstance(result, dict) or "groups" not in result:
+        raise Problem("无法核对路由组，请刷新后重试", 502)
+    groups = result["groups"]
+    if groups is None:
+        return []
+    if not isinstance(groups, list) or any(not isinstance(g, dict) or not isinstance(g.get("id"), str)
+                                           or not g["id"] for g in groups):
+        raise Problem("无法核对路由组，请刷新后重试", 502)
+    return groups
+
+
+def routes(op, args, node, supported):
     if op == "routes":
-        return [fields(g, "id name members ref ready routing") for g in
-                api("admin/routing-groups").get("groups") or []]
-    body = {"id": label(args["id"])}
-    action = "delete"
-    if op == "save-route":
-        body.update(name=label(args["name"]), members=strings(args["members"]))
+        return [route_view(g, node, supported) for g in route_groups()]
+    if not supported:
+        raise Problem("请先核对目标节点的网关与控制台版本", 409)
+    gid = label(args["id"])
+    create = op == "save-route" and args.get("create") is True
+    body = {"id": gid}
+    action = "create" if create else "delete" if op == "remove-route" else "update"
+    if action != "delete":
+        body["name"] = label(args["name"])
+        body["members"] = strings(args["members"])
         if not body["members"]:
             raise Problem("请至少选择一个模型")
-        action = "create" if args.get("create") else "update"
-    api("admin/routing-groups/" + action, body)
+    if create and not re.fullmatch("[a-z][a-z0-9_-]{0,63}", gid):
+        raise Problem("请使用未占用的英文小写 ID")
+
+    with route_lock:
+        matches = [g for g in route_groups() if g["id"] == gid]
+        if len(matches) != (0 if create else 1):
+            raise Problem("路由组已变化，请刷新后重试", 409)
+        before = matches[0] if matches else {}
+        if not create:
+            row = route_view(before, node, supported)
+            if args.get("expected") != row["revision"]:
+                raise Problem("路由组已变化，请刷新后重试", 409)
+            if not row["deletable" if action == "delete" else "editable"]:
+                raise Problem("请在 Magpie 中管理此路由组", 409)
+        if action != "delete":
+            members = body["members"]
+            original = before.get("members", [])
+            if not create:
+                selected = set(members)
+                kept = [m for m in original if m in selected]
+                if (not selected.issuperset(row["protectedMembers"])
+                        or not selected.difference(row["off"], row["ruleOnly"])
+                        or members[:len(kept)] != kept):
+                    raise Problem("请保留受保护成员、原顺序及至少一个常规成员", 409)
+            added = set(members).difference(original)
+            if added:
+                available = {m["id"] for m in catalog()["models"]
+                             if not m["id"].startswith(("group/", "auto/"))}
+                if not added.issubset(available):
+                    raise Problem("模型目录已变化，请刷新后重试", 409)
+                if not create:
+                    # The catalog read can take seconds. Check again just before the POST.
+                    current = [g for g in route_groups() if g["id"] == gid]
+                    if len(current) != 1 or route_view(current[0], node, supported)["revision"] != row["revision"]:
+                        raise Problem("路由组已变化，请刷新后重试", 409)
+            if not create and members == original:
+                del body["members"]  # A rename must not recalculate membership.
+        api(ROUTE_PATH + "/" + action, body)
+        try:
+            saved = [g for g in route_groups() if g["id"] == gid]
+        except Problem:
+            saved = None
+        if action == "delete":
+            verified = saved == []
+        else:
+            expected = dict(before, **body)
+            verify = ("name", "members", "rules", "off", "ruleOnly", "keys", "accounts")
+            verified = bool(saved and len(saved) == 1 and all(
+                saved[0].get(k) == expected.get(k) for k in verify))
+        if not verified:
+            raise Problem("路由组变更已提交，请刷新核对后再操作", 409)
     return {}
 
 
@@ -408,8 +522,6 @@ def fetch(op, args):
         return catalog()
     if op in UPSTREAM_KEYS or op in ("model-name", "add-provider", "provider-add-key", "provider-on", "provider-off", "provider-route", "provider-models"):
         return provider_action(op, args)
-    if op in ("routes", "save-route", "remove-route"):
-        return routes(op, args)
     if op in ("groups", "save-group", "remove-group"):
         return groups(op, args)
     if op in ("enable", "disable", "alias", "accountweight", "accountcap", "accountmodels",

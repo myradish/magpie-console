@@ -1,6 +1,6 @@
 # 控制台 API 接入指南
 
-适用于 v0.13.0 至 v0.17.0。HTTPS 基础路径为 /magpie-console/，接口与应用一起发布。本文为接入契约。控制台调用的上游协议见 [Magpie 管理接口](https://github.com/yetone/magpie/blob/main/docs/reference.md)。
+适用于 v0.13.0 至 v0.18.0。HTTPS 基础路径为 /magpie-console/，接口与应用一起发布。本文为接入契约。控制台调用的上游协议见 [Magpie 管理接口](https://github.com/yetone/magpie/blob/main/docs/reference.md)。
 
 v0.12.0 在浏览器本地切换界面语言。管理 API 的请求字段、状态码、返回值和错误原文保持不变。告警筛选等操作仍提交原始值。语言包通过浏览器导入，无需向 API 上传文件。文件格式见[语言包指南](language-packs.md)。
 
@@ -105,6 +105,13 @@ curl -fsS -H "Authorization: Bearer $PEER_TOKEN" \
 
 首次网页保存之前，SSO 根据 OIDC_USERS 映射稳定 sub。已有用户须启用并具有登录权限，角色以本地记录为准。安全设置连续确认失败五次后需重新登录。
 
+### v0.18.0 路由组保护
+
+- 仅管理员及受信任的节点端可用。先查目标节点 `info.routeGuard`。只有明确为 true 才启用路由写入。旧节点、未知版本、预发布、低于 0.1.7819 或非 0.1.x、升级中按只读处理。通过入口写旧节点会被拒绝，旧节点本身需独立更新。
+- `routes` 返回的每个对象保留 `id / name / ref / ready / routing / members` 等字段，新增可选 `disabled` 和数组 `off / ruleOnly / ruleTargets / protectedMembers`，依次表示停用、规则限定、规则引用和不可移除的成员。手动模式不执行规则限定。另含布尔 `editable / deletable` 和节点相关的不透明字符串 `revision`。旧响应缺失字段时不推断可写。规则条件、密钥及账号绑定内容不下发。
+- `save-route` 新建传 `{"create":true,"id":"demo","name":"Demo","members":["provider/model"]}`。新 ID 为小写字母开头，后续小写字母、数字、下划线或短横线，最多 64 个字符。新增成员须属于该节点模型目录，不接受嵌套组。更新要求 editable，传 id、name、完整 members 和 `expected`，其值原样取自同节点本组最新的 revision。保留受保护成员、现有相对顺序与至少一个常规成员，新成员放在末尾。仅改名时控制台省略上游 members。删除要求 deletable，`remove-route` 传 id 和 expected。
+- 成功返回空对象。参数错误为 400。能力不足、快照冲突、保护限制或提交后核对失败为 409。上游读取失败可返回 502，跨节点转发可能将目标错误包装为 502。超时或结果不明时重新读取并核对，不自动重试。快照检查与写后核对不能消除 Magpie 原生编辑器并发写入的风险。
+
 ### v0.17.0 OIDC 管理
 
 四个接口只接受本机管理员浏览器会话，node 为 local。拒绝 peer 或跨节点操作。写入时提供当前管理员 password。不要记录凭据、票据、授权码、身份声明或请求正文。
@@ -190,7 +197,7 @@ info 新增 externalUpdates，启用外部维护的部署拒绝 upgrade、rollba
 |model-name|供应商 id、model、name，空名恢复默认|
 |up-on / up-off / up-use / up-remove / up-rename / up-weight|供应商 id、ref 为 keyList 中的 id，改名另传 name，权重另传 weight|
 |groups / save-group / remove-group|查询返回账号组数组。保存传 name、accounts 数组，更新或删除传 id|
-|routes / save-route / remove-route|查询返回路由组数组。保存传 id、name、members 模型 ID 数组，新建加 create=true，删除只传 id|
+|routes / save-route / remove-route|查询返回路由组数组。保存传 id、name、members 模型 ID 数组，新建加 create=true，v0.18.0 起修改与删除须传 id 和 expected，见路由组保护|
 
 查询目标用户的滚动统计示例。先向 users 查询 id 后设置 MC_USER，MC_BASE 和 PEER_TOKEN 见上文。
 

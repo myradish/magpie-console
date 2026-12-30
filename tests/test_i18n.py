@@ -67,6 +67,53 @@ class Languages(unittest.TestCase):
             self.assertEqual(key.count("%d"), value.count("%d"), key)
 
     @unittest.skipUnless(shutil.which("node"), "Node.js required for JS validation")
+    def test_routing_group_editor(self):
+        app = (APP / "app.js").read_text()
+        js = "\n".join([
+            (APP / "en.js").read_text(),
+            app[app.index("const esc ="):app.index("const fmt =")],
+            app[app.index("const tag ="):app.index("const empty =")],
+            app[app.index("function submitOnNode("):app.index("async function confirmRotation(")],
+            (APP / "management.js").read_text(),
+        ])
+        harness = r"""
+const assert = require("node:assert/strict")
+const tr = s => englishMessages[s] || s, accounts = [], keys = []
+let node = "one", generation = 1, form, sent
+const field = () => "", show = (title, html, submit) => {form = {html, submit}}
+const call = (op, args, target) => {sent = {op,args,target}}
+const modal = {querySelectorAll: () => routes[0].members.map(value => ({value}))}
+async function checkRoutes() {
+  const r = {id:"demo", name:"Test", members:["p/a","p/<b>","p/c"], off:["p/c"],
+    ruleOnly:["p/<b>"], ruleTargets:["p/<b>"], protectedMembers:["p/<b>","p/c"],
+    editable:true, deletable:false, revision:"one"}
+  routes = [r]
+  catalog = {routeGuard:true,models:[{id:"p/d"},{id:"group/nested"}]}
+  assert.match(routeMembers(r), /Regular.*Rule only.*Rule target.*&lt;b&gt;.*Disabled/)
+  assert.doesNotMatch(routeMembers({...r,routing:"manual"}), /Rule only/)
+  assert.doesNotMatch(routeActions(r,0), /m-remove-route/)
+  await managementAction("route","0")
+  assert.equal((form.html.match(/checked disabled/g) || []).length, 2)
+  assert.doesNotMatch(form.html, /<b>|nested/)
+  node = "other"
+  assert.throws(() => form.submit({name:"New"}))
+  assert.equal(sent, undefined)
+  node = "one"
+  form.submit({name:"New"})
+  assert.equal(sent.target, "one")
+  assert.equal(sent.args.expected, r.revision)
+  assert.deepEqual(sent.args.members, r.members)
+  await assert.rejects(managementAction("remove-route","0"))
+  catalog.routeGuard = false
+  assert.doesNotMatch(routeActions(r,0), /m-route/)
+  await assert.rejects(managementAction("route",""))
+}
+checkRoutes().catch(e => { console.error(e); process.exitCode = 1 })
+"""
+        subprocess.run(["node"], input="const page = {addEventListener(){}}\n" + js + "\n" + harness,
+                       text=True, check=True)
+
+    @unittest.skipUnless(shutil.which("node"), "Node.js required for JS validation")
     def test_node_notices_and_personal_limits(self):
         def section(file, start, end):
             source = (APP / file).read_text()
@@ -103,6 +150,12 @@ async function check() {
   assert.equal(compareRelease("1.0.0", "0.99.9999"), 1)
   for (const bad of ["", "1", null, "v0.1.7941-rc", "1.2.3/<bad>", "01.2.3"])
     assert.equal(compareRelease(bad, "1.2.3"), null)
+  for (const version of ["0.1.7985", "0.1.8028", "0.1.8029", "0.1.8045", "0.1.8052", "0.1.8055"]) {
+    const link = "tag/v" + version
+    assert.ok(gatewayNotices("0.1.7941").includes(link))
+    assert.ok(gatewayNotices("unknown").includes(link))
+    assert.ok(!gatewayNotices(version).includes(link))
+  }
   const external = updates({externalUpdates:true, magpie:"v0.1.7932", previousMagpie:"old"})
   assert.match(external, /data-action="latest"/)
   assert.match(external, /github.com\/yetone\/magpie-releases\/releases\/tag\/v0.1.7933/)

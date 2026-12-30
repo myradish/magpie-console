@@ -200,6 +200,7 @@ const actions = {
   rollback: "回退版本",
   "add-provider": "新增供应商",
   "save-route": "保存路由组",
+  "remove-route": "删除路由组",
   "save-group": "保存账号组",
 };
 function dateFilters() {
@@ -652,6 +653,26 @@ function providersPage() {
   );
 }
 let scopeAvailable = false;
+function routeMembers(r) {
+  const off = new Set(r.off), only = new Set(r.ruleOnly), targets = new Set(r.ruleTargets);
+  const known = catalog.routeGuard && Array.isArray(r.ruleOnly) && Array.isArray(r.off);
+  const rows = (r.members || []).map((id) => {
+    const status = !known ? tag(tr("未知"), "off")
+      : off.has(id) ? tag(tr("已停用"), "off")
+      : only.has(id) && r.routing !== "manual" ? tag(tr("仅按规则"), "warn")
+      : tag(tr("常规成员"), "off");
+    const target = targets.has(id) ? tag(tr("规则引用")) : "";
+    return '<div class="route-member">' + status + target + "<span>" + esc(id) + "</span></div>";
+  });
+  if (r.routing === "manual") rows.push(sub(tr("手动调度时不应用仅按规则限制。")));
+  return '<div class="wrap">' + rows.join("") + "</div>";
+}
+function routeActions(r, i) {
+  if (!catalog.routeGuard || !r.editable || !r.revision)
+    return tag(tr("只读"), "off") + (catalog.routeGuard ? sub(tr("请在 Magpie 中管理此路由组")) : "");
+  return act("route", tr("编辑"), i) +
+    (r.deletable ? act("remove-route", tr("删除"), i, "link danger") : "");
+}
 function groupsPage() {
   return (
     title(tr("分组与路由")) +
@@ -677,23 +698,19 @@ function groupsPage() {
     ) +
     panel(
       tr("模型路由组"),
-      table(
-        [tr("组名 / 调用 ID"), tr("成员"), tr("状态"), tr("操作")],
-        routes.map((r, i) => [
-          nameCell(r.name, r.ref || "group/" + r.id),
-          '<div class="wrap">' +
-            esc(
-              (r.members || []).join(
-                languages.locale === "zh-CN" ? "、" : ", ",
-              ),
-            ) +
-            "</div>",
-          r.ready ? tag(tr("就绪")) : tag(tr("不可用"), "warn"),
-          act("route", tr("编辑"), i) +
-            act("remove-route", tr("删除"), i, "link danger"),
-        ]),
-      ),
-      act("route", tr("＋ 路由组"), "", "primary"),
+      (catalog.routeGuard ? "" : '<p class="hint">' +
+        esc(tr("路由组只读。请核对节点版本、升级任务和控制台兼容性。")) + "</p>") +
+        table(
+          [tr("组名 / 调用 ID"), tr("成员"), tr("状态"), tr("操作")],
+          routes.map((r, i) => [
+            nameCell(r.name, r.ref || "group/" + r.id),
+            routeMembers(r),
+            r.disabled ? tag(tr("已停用"), "off")
+              : r.ready ? tag(tr("就绪")) : tag(tr("不可用"), "warn"),
+            routeActions(r, i),
+          ]),
+        ),
+      catalog.routeGuard ? act("route", tr("＋ 路由组"), "", "primary") : "",
     )
   );
 }
@@ -703,7 +720,7 @@ async function managementPage(g) {
     keys: ["keys", "users"],
     users: ["users", "keys", "catalog"],
     providers: ["providers"],
-    groups: ["groups", "routes", "catalog", "users"],
+    groups: ["groups", "routes", "catalog", "users", "info"],
     usage: ["usage", "keys", "users"],
     logs: ["usage", "keys", "users"],
     audit: ["audit"],
@@ -723,7 +740,9 @@ async function managementPage(g) {
   }
   const ops = operations[current];
   const values = await Promise.all(
-    ops.map((op) => call(op, ["usage", "audit"].includes(op) ? params : {})),
+    ops.map((op) => op === "info"
+      ? call(op).catch(() => ({}))
+      : call(op, ["usage", "audit"].includes(op) ? params : {})),
   );
   if (g !== generation) return;
   const d = Object.fromEntries(ops.map((op, i) => [op, values[i]]));
@@ -735,6 +754,7 @@ async function managementPage(g) {
   groups = d.groups || [];
   accounts = d.subscriptions || [];
   catalog = d.catalog || {};
+  catalog.routeGuard = d.info?.routeGuard === true;
   catalog.groupAdminSupport = !!d.users?.groupAdminSupport;
   routes = d.routes || [];
   return {
@@ -786,7 +806,8 @@ function keyBudget(k, i, j, op) {
       call("limit-key", { ...args, ...data, cacheReads: !!data.cacheReads }),
   );
 }
-const listPicker = (label, items, values = []) => {
+const listPicker = (label, items, values = [], locked = []) => {
+  const selected = new Set(values), protectedIds = new Set(locked);
   const all = new Map(values.map((k) => [k, k]));
   for (const r of items)
     all.set(
@@ -802,7 +823,7 @@ const listPicker = (label, items, values = []) => {
     ([...all]
       .map(
         ([id, n]) =>
-          `<label class="check"><input name="choice" type="checkbox" value="${esc(id)}" ${values.includes(id) ? "checked" : ""}>${esc(n)}</label>`,
+          `<label class="check"><input name="choice" type="checkbox" value="${esc(id)}" ${selected.has(id) ? "checked" : ""}${protectedIds.has(id) ? " disabled" : ""}>${esc(n)}</label>`,
       )
       .join("") || empty(tr("暂无可选项"))) +
     "</div>"
@@ -1264,34 +1285,47 @@ async function managementAction(op, index) {
       op,
       { id: p.id },
     );
-  if (op === "group" || op === "route") {
-    const route = op === "route",
-      r = route ? routes[i] : groups[i],
-      key = route ? "members" : "accounts";
+  if (op === "route" || op === "remove-route") {
+    const r = routes[i], target = node;
+    if (!catalog.routeGuard || (i !== "" && (!r?.editable || !r.revision)))
+      throw Error(tr("请先核对目标节点的网关与控制台版本"));
+    if (op === "remove-route") {
+      if (!r?.deletable) throw Error(tr("请在 Magpie 中管理此路由组"));
+      return show(
+        tr("删除路由组"),
+        nameCell(r.name, r.ref || r.id) + sub(tr(" · 请先检查使用此组的密钥和客户端。")),
+        () => submitOnNode(g, target, op, { id: r.id, expected: r.revision }),
+      );
+    }
     return show(
-      (r ? tr("编辑") : tr("新建")) +
-        " · " +
-        (route ? tr("路由组") : tr("账号组")),
-      (route && !r ? field(tr("组 ID · 小写英文开头"), "id") : "") +
+      (r ? tr("编辑") : tr("新建")) + " · " + tr("路由组"),
+      (r ? "" : field(tr("组 ID · 小写英文开头"), "id")) +
         field(tr("名称"), "name", r?.name) +
+        (r?.protectedMembers?.length
+          ? sub(tr("规则引用、仅按规则和已停用的成员已锁定。请在 Magpie 中调整。"))
+          : "") +
         listPicker(
           tr("至少选择一个成员"),
-          route
-            ? catalog.models.filter((m) => !m.id.startsWith("group/"))
-            : catalog.accounts,
-          r?.[key],
+          catalog.models.filter((m) => !/^(group|auto)\//.test(m.id)),
+          r?.members, r?.protectedMembers,
         ),
-      (d) =>
-        call("save-" + op, {
-          ...d,
-          id: r?.id || d.id,
-          create: !r,
-          [key]: picked(),
-        }),
+      (d) => submitOnNode(g, target, "save-route", {
+        name: d.name, id: r?.id || d.id, create: !r,
+        expected: r?.revision, members: picked(),
+      }),
     );
   }
-  if (op === "remove-group" || op === "remove-route") {
-    const r = op === "remove-group" ? groups[i] : routes[i];
+  if (op === "group") {
+    const r = groups[i];
+    return show(
+      (r ? tr("编辑") : tr("新建")) + " · " + tr("账号组"),
+      field(tr("名称"), "name", r?.name) +
+        listPicker(tr("至少选择一个成员"), catalog.accounts, r?.accounts),
+      (d) => call("save-group", { ...d, id: r?.id || d.id, create: !r, accounts: picked() }),
+    );
+  }
+  if (op === "remove-group") {
+    const r = groups[i];
     return confirmOp(
       tr("删除分组"),
       r.name + tr(" · 请先检查使用此组的密钥和客户端。"),

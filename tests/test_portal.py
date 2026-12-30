@@ -143,7 +143,7 @@ class PortalTest(unittest.TestCase):
         sid = self.api("login", self.login)
         self.assertEqual(self.api("me", sid=sid)["role"],"user")
         for op in ("users","keys","dashboard","configure-login","audit","save-daily","daily-detail","daily-history","daily-test","daily-resend","daily-regenerate","usage","nodes","install",
-                   "scope-view","scope-preview","scope-save","scope-sync","group-usage"):
+                   "routes","save-route","remove-route","scope-view","scope-preview","scope-save","scope-sync","group-usage"):
             self.failure(403, op, dict(id=self.uid, role="admin"),sid)
         self.failure(403,"personal",sid=sid,node="remote")
         self.failure(403,"personal",dict(userId=self.other),sid)

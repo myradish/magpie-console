@@ -1,6 +1,6 @@
 # Magpie Console
 
-[![源码版本](https://img.shields.io/badge/main-0.17.0-1557B9)](app/VERSION)
+[![源码版本](https://img.shields.io/badge/main-0.18.0-1557B9)](app/VERSION)
 [![最新正式版](https://img.shields.io/github/v/release/myradish/magpie-console?label=release)](https://github.com/myradish/magpie-console/releases/latest)
 [![Build](https://github.com/myradish/magpie-console/actions/workflows/release.yml/badge.svg?branch=main)](https://github.com/myradish/magpie-console/actions/workflows/release.yml)
 [![Python](https://img.shields.io/badge/python-3.10%2B-3776AB)](https://www.python.org/)
@@ -13,7 +13,7 @@
 
 ![运行概览，展示调用量、模型分布、Token 趋势和缓存命中率](docs/screenshots/overview.png)
 
-当前 [main 源码](app/VERSION) 为 **v0.17.0**。如需已发布的安装包，请前往 [GitHub Releases](https://github.com/myradish/magpie-console/releases/latest)。从旧版本升级前，先核对[备份、日报保留期和回退说明](docs/deployment.zh-CN.md)。仅使用密码登录时无需安装 OIDC 依赖。
+当前 [main 源码](app/VERSION) 为 **v0.18.0**。如需已发布的安装包，请前往 [GitHub Releases](https://github.com/myradish/magpie-console/releases/latest)。从旧版本升级前，先核对[备份、日报保留期和回退说明](docs/deployment.zh-CN.md)。仅使用密码登录时无需安装 OIDC 依赖。
 
 ## 可以用它做什么
 

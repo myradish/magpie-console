@@ -547,6 +547,12 @@ function releaseLink(version) {
 function gatewayNotices(version) {
   // Only reviewed release notes. Never render upstream HTML or infer affected builds.
   const fixes = [
+    ["0.1.8055", tr("Magpie 通过 HTTPS 获取 OIDC 签名公钥。")],
+    ["0.1.8052", tr("修复 ChatGPT 额度重置后可能回到旧读数的问题。")],
+    ["0.1.8045", tr("紧急修复：开启脱敏时，防止回复中的自动加载地址泄露受保护的值。")],
+    ["0.1.8029", tr("隔离不同请求的图片引用，避免路由分类器误用其他请求的图片。")],
+    ["0.1.8028", tr("对续接的完整对话执行资源限制，超限时返回 HTTP 413。")],
+    ["0.1.7985", tr("禁止临时网关密钥消耗 Codex 重置次数或更新网关。")],
     ["0.1.7940", tr("修复大请求可能导致网关退出的问题。")],
     ["0.1.7936", tr("限制流式响应的内存占用。")],
     ["0.1.7933", tr("限制拒绝消息中透露的账号、邮箱和密钥名称。")],
@@ -566,7 +572,7 @@ function gatewayNotices(version) {
     <p>${esc(summary)}</p>
     ${rows.length ? "<ul>" + rows.map(([v, note]) =>
       `<li>${releaseLink(v)} ${esc(note)}</li>`).join("") + "</ul>" : ""}
-    <small>${esc(tr("精选发布说明，核对至 v0.1.7941。版本比较不能确认修复已生效。"))}</small>
+    <small>${esc(tr("精选发布说明，核对至 v0.1.8055。版本比较不能确认修复已生效。"))}</small>
   </div>`;
 }
 function updates(v) {
